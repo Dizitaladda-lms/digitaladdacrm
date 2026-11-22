@@ -533,6 +533,7 @@ const Employees = () => {
         reporting_manager_id: form.reporting_manager_id ? Number(form.reporting_manager_id) : null,
         password: form.password,
         employment_type: form.role === "INTERN" ? "INTERN" : "FULL_TIME",
+        payroll_type: "MONTHLY",
         status: "ACTIVE",
         shift_timing_type: form.shift_timing_type || "DEFAULT",
         shift_start_time: form.shift_start_time || "10:00",

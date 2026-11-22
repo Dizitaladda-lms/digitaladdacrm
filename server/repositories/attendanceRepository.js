@@ -634,6 +634,7 @@ export const getHRAttendanceReportsRepository = async (filters = {}) => {
           e.employee_code,
           e.designation,
           e.role,
+          COALESCE(e.payroll_type, 'MONTHLY') AS payroll_type,
           COALESCE(e.shift_timing_type, 'DEFAULT') AS shift_timing_type,
           COALESCE(e.shift_start_time, '10:00') AS shift_start_time,
           COALESCE(e.shift_end_time, '18:00') AS shift_end_time,

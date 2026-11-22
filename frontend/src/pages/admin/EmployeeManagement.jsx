@@ -76,6 +76,7 @@ const EmployeeManagement = () => {
     department_id: "",
     role: "COUNSELLOR",
     employment_type: "FULL_TIME",
+    payroll_type: "MONTHLY",
     status: "ACTIVE",
     joining_date: new Date().toISOString().split("T")[0],
     password: "",
@@ -143,6 +144,7 @@ const EmployeeManagement = () => {
       department_id: departments[0]?.id || "",
       role: "COUNSELLOR",
       employment_type: "FULL_TIME",
+      payroll_type: "MONTHLY",
       status: "ACTIVE",
       joining_date: new Date().toISOString().split("T")[0],
       password: "",
@@ -162,6 +164,7 @@ const EmployeeManagement = () => {
       department_id: emp.department_id || "",
       role: emp.role || "COUNSELLOR",
       employment_type: emp.employment_type || "FULL_TIME",
+      payroll_type: emp.payroll_type || "MONTHLY",
       status: emp.status || "ACTIVE",
       joining_date: emp.joining_date ? emp.joining_date.split("T")[0] : new Date().toISOString().split("T")[0],
       password: "",
@@ -849,6 +852,19 @@ const EmployeeManagement = () => {
                     <option value="PART_TIME">Part Time</option>
                     <option value="CONTRACT">Contract</option>
                     <option value="INTERN">Intern</option>
+                  </select>
+                </div>
+
+                <div className="form-field">
+                  <label>Payroll Type</label>
+                  <select
+                    value={formData.payroll_type}
+                    onChange={(e) => setFormData({ ...formData, payroll_type: e.target.value })}
+                  >
+                    <option value="MONTHLY">Monthly salary</option>
+                    <option value="DAILY">Daily wage</option>
+                    <option value="HOURLY">Hourly wage</option>
+                    <option value="CONTRACT">Contract payout</option>
                   </select>
                 </div>
 

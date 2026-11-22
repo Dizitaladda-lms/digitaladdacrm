@@ -94,6 +94,10 @@ const createEmployeeSchema = Joi.object({
         )
         .optional(),
 
+    payroll_type: Joi.string()
+        .valid("MONTHLY", "DAILY", "HOURLY", "CONTRACT")
+        .optional(),
+
     status: Joi.string()
         .valid(
             "ACTIVE",
@@ -281,6 +285,10 @@ const updateEmployeeSchema = Joi.object({
             "CONTRACT",
             "INTERN"
         )
+        .optional(),
+
+    payroll_type: Joi.string()
+        .valid("MONTHLY", "DAILY", "HOURLY", "CONTRACT")
         .optional(),
 
     status: Joi.string()
@@ -522,6 +530,10 @@ const employeeFilterSchema = Joi.object({
             "CONTRACT",
             "INTERN"
         )
+        .optional(),
+
+    payroll_type: Joi.string()
+        .valid("MONTHLY", "DAILY", "HOURLY", "CONTRACT")
         .optional(),
 
     sort_by: Joi.string()

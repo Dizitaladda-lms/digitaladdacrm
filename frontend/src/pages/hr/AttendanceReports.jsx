@@ -71,12 +71,15 @@ const AttendanceReports = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [defaultModalWorkMode, setDefaultModalWorkMode] = useState("OFFICE");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+  const [employeeMonth, setEmployeeMonth] = useState(() => getIstDateValue().slice(0, 7));
   const [employeeDateTo, setEmployeeDateTo] = useState(() => getIstDateValue());
   const [employeeDateFrom, setEmployeeDateFrom] = useState(() =>
     shiftDateValue(getIstDateValue(), -29)
   );
   const [employeeAttendance, setEmployeeAttendance] = useState([]);
   const [employeeAttendanceLoading, setEmployeeAttendanceLoading] = useState(false);
+  const [employeeAttendancePage, setEmployeeAttendancePage] = useState(1);
+  const employeeAttendancePageSize = 10;
 
   const fetchPendingApprovals = async () => {
     try {
@@ -267,6 +270,17 @@ const AttendanceReports = () => {
     }
     return true;
   });
+  const employeeAttendanceTotalPages = Math.ceil(
+    employeeAttendance.length / employeeAttendancePageSize
+  );
+  const currentEmployeeAttendancePage = Math.min(
+    employeeAttendancePage,
+    employeeAttendanceTotalPages || 1
+  );
+  const displayedEmployeeAttendance = employeeAttendance.slice(
+    (currentEmployeeAttendancePage - 1) * employeeAttendancePageSize,
+    currentEmployeeAttendancePage * employeeAttendancePageSize
+  );
 
   return (
     <div style={{ padding: "24px", maxWidth: "1400px", margin: "0 auto", fontFamily: "Inter, sans-serif" }}>
@@ -1007,7 +1021,10 @@ const AttendanceReports = () => {
             type="text"
             placeholder="Search employee name, code, or department..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPagination((current) => ({ ...current, page: 1 }));
+            }}
             style={{
               width: "100%",
               padding: "10px 14px 10px 42px",
@@ -1023,7 +1040,10 @@ const AttendanceReports = () => {
           <Filter size={16} style={{ color: "#64748b" }} />
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPagination((current) => ({ ...current, page: 1 }));
+            }}
             style={{
               padding: "10px 14px",
               borderRadius: "8px",
@@ -1047,14 +1067,20 @@ const AttendanceReports = () => {
           <input
             type="date"
             value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPagination((current) => ({ ...current, page: 1 }));
+            }}
             style={{ padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13px" }}
           />
           <span style={{ color: "#94a3b8" }}>to</span>
           <input
             type="date"
             value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPagination((current) => ({ ...current, page: 1 }));
+            }}
             style={{ padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13px" }}
           />
         </div>
@@ -1095,7 +1121,10 @@ const AttendanceReports = () => {
             Employee
             <select
               value={selectedEmployeeId}
-              onChange={(event) => setSelectedEmployeeId(event.target.value)}
+              onChange={(event) => {
+                setSelectedEmployeeId(event.target.value);
+                setEmployeeAttendancePage(1);
+              }}
               disabled={employeesLoading}
               style={{
                 display: "block",
@@ -1125,12 +1154,44 @@ const AttendanceReports = () => {
           </label>
 
           <label style={{ color: "#334155", fontSize: "12px", fontWeight: 700 }}>
+            Month
+            <input
+              type="month"
+              value={employeeMonth}
+              max={getIstDateValue().slice(0, 7)}
+              onChange={(event) => {
+                const month = event.target.value;
+                if (!month) return;
+                const [year, monthNumber] = month.split("-").map(Number);
+                const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+                const today = getIstDateValue();
+                const monthEnd = `${month}-${String(lastDay).padStart(2, "0")}`;
+                setEmployeeMonth(month);
+                setEmployeeDateFrom(`${month}-01`);
+                setEmployeeDateTo(monthEnd > today ? today : monthEnd);
+                setEmployeeAttendancePage(1);
+              }}
+              style={{
+                display: "block",
+                marginTop: "6px",
+                padding: "9px 10px",
+                border: "1px solid #cbd5e1",
+                borderRadius: "8px",
+                fontSize: "13px",
+              }}
+            />
+          </label>
+
+          <label style={{ color: "#334155", fontSize: "12px", fontWeight: 700 }}>
             From
             <input
               type="date"
               value={employeeDateFrom}
               max={employeeDateTo || getIstDateValue()}
-              onChange={(event) => setEmployeeDateFrom(event.target.value)}
+              onChange={(event) => {
+                setEmployeeDateFrom(event.target.value);
+                setEmployeeAttendancePage(1);
+              }}
               style={{
                 display: "block",
                 marginTop: "6px",
@@ -1149,7 +1210,10 @@ const AttendanceReports = () => {
               value={employeeDateTo}
               min={employeeDateFrom || undefined}
               max={getIstDateValue()}
-              onChange={(event) => setEmployeeDateTo(event.target.value)}
+              onChange={(event) => {
+                setEmployeeDateTo(event.target.value);
+                setEmployeeAttendancePage(1);
+              }}
               style={{
                 display: "block",
                 marginTop: "6px",
@@ -1197,6 +1261,39 @@ const AttendanceReports = () => {
 
         {selectedEmployeeId && (
           <div style={{ borderTop: "1px solid #e2e8f0", overflowX: "auto" }}>
+            {(() => {
+              const selectedEmployee = employees.find(
+                (item) => String(item.employee_id || item.id) === selectedEmployeeId
+              );
+              const presentCount = employeeAttendance.filter(
+                (record) => !["ABSENT", "NOT_CHECKED_IN"].includes(String(record.status || "").toUpperCase())
+              ).length;
+              const absentCount = employeeAttendance.filter((record) =>
+                ["ABSENT", "NOT_CHECKED_IN"].includes(String(record.status || "").toUpperCase())
+              ).length;
+              const totalHours = employeeAttendance.reduce(
+                (sum, record) => sum + Number(record.live_hours || 0),
+                0
+              );
+              const payrollLabel = String(selectedEmployee?.payroll_type || "MONTHLY").replaceAll("_", " ");
+
+              return (
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", padding: "12px 16px", borderBottom: "1px solid #e2e8f0", background: "#f8fafc" }}>
+                  <span style={{ padding: "6px 9px", borderRadius: "7px", background: "#fff", border: "1px solid #e2e8f0" }}>
+                    Payroll: <strong>{payrollLabel}</strong>
+                  </span>
+                  <span style={{ padding: "6px 9px", borderRadius: "7px", background: "#fff", border: "1px solid #e2e8f0" }}>
+                    Present: <strong>{presentCount}</strong>
+                  </span>
+                  <span style={{ padding: "6px 9px", borderRadius: "7px", background: "#fff", border: "1px solid #e2e8f0" }}>
+                    Absent: <strong>{absentCount}</strong>
+                  </span>
+                  <span style={{ padding: "6px 9px", borderRadius: "7px", background: "#fff", border: "1px solid #e2e8f0" }}>
+                    Total hours: <strong>{totalHours.toFixed(2)}</strong>
+                  </span>
+                </div>
+              );
+            })()}
             {employeeAttendanceLoading ? (
               <div style={{ padding: "28px", textAlign: "center", color: "#64748b" }}>
                 <RefreshCw size={22} className="spin" /> Loading selected employee attendance...
@@ -1218,7 +1315,7 @@ const AttendanceReports = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {employeeAttendance.map((record) => {
+                  {displayedEmployeeAttendance.map((record) => {
                     const status = String(record.status || "ABSENT").toUpperCase();
                     const isAbsent = status === "ABSENT" || status === "NOT_CHECKED_IN";
                     return (
@@ -1288,6 +1385,64 @@ const AttendanceReports = () => {
                   })}
                 </tbody>
               </table>
+            )}
+            {!employeeAttendanceLoading && employeeAttendance.length > 0 && (
+              <nav
+                aria-label="Employee attendance pages"
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  padding: "12px 16px",
+                  borderTop: "1px solid #e2e8f0",
+                }}
+              >
+                <span style={{ color: "#64748b", fontSize: "13px" }}>
+                  Showing {(currentEmployeeAttendancePage - 1) * employeeAttendancePageSize + 1}-
+                  {Math.min(currentEmployeeAttendancePage * employeeAttendancePageSize, employeeAttendance.length)}
+                  {" "}of {employeeAttendance.length} days
+                </span>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setEmployeeAttendancePage((page) => Math.max(1, Math.min(page, employeeAttendanceTotalPages) - 1))}
+                    disabled={currentEmployeeAttendancePage <= 1}
+                    style={{
+                      padding: "7px 12px",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "7px",
+                      background: currentEmployeeAttendancePage <= 1 ? "#f1f5f9" : "#fff",
+                      color: currentEmployeeAttendancePage <= 1 ? "#94a3b8" : "#334155",
+                      cursor: currentEmployeeAttendancePage <= 1 ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <span style={{ alignSelf: "center", color: "#475569", fontSize: "13px" }}>
+                    Page {currentEmployeeAttendancePage} of {employeeAttendanceTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEmployeeAttendancePage((page) =>
+                        Math.min(employeeAttendanceTotalPages, Math.min(page, employeeAttendanceTotalPages) + 1)
+                      )
+                    }
+                    disabled={currentEmployeeAttendancePage >= employeeAttendanceTotalPages}
+                    style={{
+                      padding: "7px 12px",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "7px",
+                      background: currentEmployeeAttendancePage >= employeeAttendanceTotalPages ? "#f1f5f9" : "#fff",
+                      color: currentEmployeeAttendancePage >= employeeAttendanceTotalPages ? "#94a3b8" : "#334155",
+                      cursor: currentEmployeeAttendancePage >= employeeAttendanceTotalPages ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </nav>
             )}
           </div>
         )}
@@ -1641,6 +1796,66 @@ const AttendanceReports = () => {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && reports.length > 0 && (
+          <nav
+            aria-label="Attendance report pages"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "12px",
+              padding: "12px 16px",
+              borderTop: "1px solid #e2e8f0",
+            }}
+          >
+            <span style={{ color: "#64748b", fontSize: "13px" }}>
+              Showing {(pagination.page - 1) * 15 + 1}-
+              {Math.min(pagination.page * 15, pagination.totalRecords)} of {pagination.totalRecords} employees
+            </span>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button
+                type="button"
+                onClick={() =>
+                  setPagination((current) => ({ ...current, page: Math.max(1, current.page - 1) }))
+                }
+                disabled={pagination.page <= 1}
+                style={{
+                  padding: "7px 12px",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "7px",
+                  background: pagination.page <= 1 ? "#f1f5f9" : "#fff",
+                  color: pagination.page <= 1 ? "#94a3b8" : "#334155",
+                  cursor: pagination.page <= 1 ? "not-allowed" : "pointer",
+                }}
+              >
+                Previous
+              </button>
+              <span style={{ alignSelf: "center", color: "#475569", fontSize: "13px" }}>
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setPagination((current) => ({
+                    ...current,
+                    page: Math.min(current.totalPages, current.page + 1),
+                  }))
+                }
+                disabled={pagination.page >= pagination.totalPages}
+                style={{
+                  padding: "7px 12px",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "7px",
+                  background: pagination.page >= pagination.totalPages ? "#f1f5f9" : "#fff",
+                  color: pagination.page >= pagination.totalPages ? "#94a3b8" : "#334155",
+                  cursor: pagination.page >= pagination.totalPages ? "not-allowed" : "pointer",
+                }}
+              >
+                Next
+              </button>
+            </div>
+          </nav>
         )}
       </div>
     </>

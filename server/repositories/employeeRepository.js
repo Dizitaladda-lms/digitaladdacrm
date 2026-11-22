@@ -26,6 +26,7 @@ const EMPLOYEE_SELECT_COLUMNS = `
     e.designation,
     e.role,
     e.employment_type,
+    COALESCE(e.payroll_type, 'MONTHLY') AS payroll_type,
     e.reporting_manager_id,
     COALESCE(e.lead_overview_read_only, FALSE) AS lead_overview_read_only,
     COALESCE(e.laptop_attendance_enabled, FALSE) AS laptop_attendance_enabled,
@@ -330,6 +331,7 @@ export const createEmployeeRepository = async (
             designation,
             role,
             employment_type,
+            payroll_type,
             reporting_manager_id,
             status,
             joining_date,
@@ -352,7 +354,7 @@ export const createEmployeeRepository = async (
 
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
             $11,$12,$13,$14,$15,$16,$17,$18,
-            $19,$20,$21,$22,$23,$24
+            $19,$20,$21,$22,$23,$24,$25
 
         )
 
@@ -370,6 +372,7 @@ export const createEmployeeRepository = async (
         employee.designation,
         employee.role,
         employee.employment_type,
+        employee.payroll_type || 'MONTHLY',
         employee.reporting_manager_id || null,
         employee.status,
         employee.joining_date,
@@ -439,6 +442,10 @@ export const updateEmployeeRepository = async (
     if (employee.employment_type !== undefined && employee.employment_type !== null) {
         fields.push(`employment_type = $${idx++}`);
         values.push(employee.employment_type);
+    }
+    if (employee.payroll_type !== undefined && employee.payroll_type !== null) {
+        fields.push(`payroll_type = $${idx++}`);
+        values.push(employee.payroll_type);
     }
     if (employee.reporting_manager_id !== undefined) {
         fields.push(`reporting_manager_id = $${idx++}`);
