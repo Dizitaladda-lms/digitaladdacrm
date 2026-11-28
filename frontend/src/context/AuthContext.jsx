@@ -14,6 +14,12 @@ import {
   updateProfile as updateProfileRequest,
 } from "../services/authService";
 import { hasFailedSessionRecovery } from "../api/axiosInstance";
+import toast from "react-hot-toast";
+import {
+  getMsUntilEveningLogout,
+  isAfterEveningLogoutCutoff,
+  isRoleSubjectToEveningLogout,
+} from "../utils/accessWindow";
 
 const AuthContext = createContext();
 
@@ -155,6 +161,44 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  useEffect(() => {
+    if (!user || !isRoleSubjectToEveningLogout(user.role)) {
+      return undefined;
+    }
+
+    let triggered = false;
+    const performEveningLogout = () => {
+      if (triggered) return;
+      triggered = true;
+      toast.error("CRM access is closed after 7:00 PM IST. You have been logged out.");
+      logout();
+    };
+
+    if (isAfterEveningLogoutCutoff()) {
+      performEveningLogout();
+      return undefined;
+    }
+
+    const msRemaining = getMsUntilEveningLogout();
+    const timeoutId = window.setTimeout(() => {
+      if (isAfterEveningLogoutCutoff()) {
+        performEveningLogout();
+      }
+    }, msRemaining + 500);
+
+    // Fallback check in case the device sleeps past 7:00 PM IST
+    const intervalId = window.setInterval(() => {
+      if (isAfterEveningLogoutCutoff()) {
+        performEveningLogout();
+      }
+    }, 30_000);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
+    };
+  }, [user?.id, user?.role]);
+
   const logoutAllDevices = async () => {
     authActionSeq.current += 1;
     try {
@@ -163,6 +207,44 @@ export const AuthProvider = ({ children }) => {
     await logoutAllDevicesRequest();
     setUser(null);
   };
+
+  useEffect(() => {
+    if (!user || !isRoleSubjectToEveningLogout(user.role)) {
+      return undefined;
+    }
+
+    let triggered = false;
+    const performEveningLogout = () => {
+      if (triggered) return;
+      triggered = true;
+      toast.error("CRM access is closed after 7:00 PM IST. You have been logged out.");
+      logout();
+    };
+
+    if (isAfterEveningLogoutCutoff()) {
+      performEveningLogout();
+      return undefined;
+    }
+
+    const msRemaining = getMsUntilEveningLogout();
+    const timeoutId = window.setTimeout(() => {
+      if (isAfterEveningLogoutCutoff()) {
+        performEveningLogout();
+      }
+    }, msRemaining + 500);
+
+    // Fallback check in case the device sleeps past 7:00 PM IST
+    const intervalId = window.setInterval(() => {
+      if (isAfterEveningLogoutCutoff()) {
+        performEveningLogout();
+      }
+    }, 30_000);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
+    };
+  }, [user?.id, user?.role]);
 
   const updateProfile = async (profile) => {
     authActionSeq.current += 1;

@@ -14,7 +14,11 @@ import {
   getDeviceType,
   setDeviceCookie,
 } from "../utils/deviceBinding.js";
-import { ACCESS_TOKEN_COOKIE_NAME } from "../utils/authCookies.js";
+import { ACCESS_TOKEN_COOKIE_NAME, clearAuthCookies } from "../utils/authCookies.js";
+import {
+  isAfterEveningLogoutCutoff,
+  isRoleSubjectToEveningLogout,
+} from "../utils/accessWindow.js";
 
 const allowBearerTokens = process.env.AUTH_ALLOW_BEARER === "true";
 
@@ -82,13 +86,14 @@ const authMiddleware = async (req, res, next) => {
     }
 
     /**
-     * Check Account Is Active
+     * Check Account Is Active (not frozen / suspended / deactivated)
      */
-    if (!user.is_active) {
+    const employeeStatus = String(user.employee_status || "").toUpperCase();
+    if (!user.is_active || employeeStatus === "INACTIVE" || employeeStatus === "SUSPENDED") {
       return next(
         new ApiError(
           HTTP_STATUS.UNAUTHORIZED,
-          "Your account has been deactivated. Please contact an administrator."
+          "Your account has been frozen or deactivated. Please contact HR or an administrator."
         )
       );
     }
@@ -101,6 +106,19 @@ const authMiddleware = async (req, res, next) => {
         new ApiError(
           HTTP_STATUS.UNAUTHORIZED,
           "This account no longer exists."
+        )
+      );
+    }
+
+    /**
+     * Auto-logout employees after 7:00 PM IST
+     */
+    if (isRoleSubjectToEveningLogout(user.role) && isAfterEveningLogoutCutoff()) {
+      clearAuthCookies(res);
+      return next(
+        new ApiError(
+          HTTP_STATUS.UNAUTHORIZED,
+          "CRM access is closed after 7:00 PM IST. You have been automatically logged out."
         )
       );
     }

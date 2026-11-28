@@ -12,6 +12,10 @@ import {
   generateAccessToken,
   generateRefreshToken,
 } from "../utils/jwt.js";
+import {
+  isAfterEveningLogoutCutoff,
+  isRoleSubjectToEveningLogout,
+} from "../utils/accessWindow.js";
 
 import {
   createPasswordResetRepository,
@@ -286,9 +290,10 @@ export const loginUserService = async (
       .catch(() => {});
   }
 
-  if (!user.is_active) {
+  const employeeStatus = String(user.employee_status || "").toUpperCase();
+  if (!user.is_active || employeeStatus === "INACTIVE" || employeeStatus === "SUSPENDED") {
     if (authDiagnosticsEnabled) {
-      logger.info("Authentication login rejected: inactive account.", {
+      logger.info("Authentication login rejected: inactive or frozen account.", {
         event: "auth.login.rejected",
         reason: "account_inactive",
         userId: user.id,
@@ -296,7 +301,14 @@ export const loginUserService = async (
     }
     throw new ApiError(
       403,
-      "Your account has been deactivated. Please contact HR or an administrator."
+      "Your account has been frozen or deactivated. Please contact HR or an administrator."
+    );
+  }
+
+  if (isRoleSubjectToEveningLogout(user.role) && isAfterEveningLogoutCutoff()) {
+    throw new ApiError(
+      403,
+      "CRM access is closed after 7:00 PM IST. Please log in after 6:00 AM IST."
     );
   }
 
@@ -411,11 +423,12 @@ export const getProfileService = async (
 
   }
 
-  if (!user.is_active) {
+  const profileEmpStatus = String(user.employee_status || "").toUpperCase();
+  if (!user.is_active || profileEmpStatus === "INACTIVE" || profileEmpStatus === "SUSPENDED") {
 
     throw new ApiError(
       403,
-      "User account is inactive."
+      "User account is frozen or inactive."
     );
 
   }
@@ -888,6 +901,13 @@ async (
 
   if (!user.is_active || user.is_deleted) {
     throw new ApiError(401, "This account cannot refresh its session.");
+  }
+
+  if (isRoleSubjectToEveningLogout(user.role) && isAfterEveningLogoutCutoff()) {
+    throw new ApiError(
+      401,
+      "CRM access is closed after 7:00 PM IST. You have been automatically logged out."
+    );
   }
 
   // Retain the revoked token's hash until expiry so a replay can revoke all sessions.

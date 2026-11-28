@@ -19,11 +19,13 @@ import {
   Smartphone,
   Edit3,
   PlusCircle,
+  Download,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import {
   getHRAttendanceReports,
+  exportHRAttendanceMonthlyExcel,
   resetBiometricCredential,
   getPendingBiometricApprovals,
   approveBiometricRegistration,
@@ -80,6 +82,45 @@ const AttendanceReports = () => {
   const [employeeAttendanceLoading, setEmployeeAttendanceLoading] = useState(false);
   const [employeeAttendancePage, setEmployeeAttendancePage] = useState(1);
   const employeeAttendancePageSize = 10;
+  const [exportMonth, setExportMonth] = useState(() => getIstDateValue().slice(0, 7));
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const handleExportMonthlyExcel = async ({ singleEmployee = false } = {}) => {
+    try {
+      setExportingExcel(true);
+      const params = singleEmployee
+        ? {
+            employee_id: selectedEmployeeId,
+            month: employeeMonth,
+            date_from: employeeDateFrom,
+            date_to: employeeDateTo,
+          }
+        : {
+            month: exportMonth,
+            search: searchTerm || undefined,
+            status: statusFilter !== "ALL" ? statusFilter : undefined,
+          };
+      const { fileName } = await exportHRAttendanceMonthlyExcel(params);
+      toast.success(`Exported ${fileName}`);
+    } catch (err) {
+      console.error("Failed to export monthly attendance:", err);
+      let message = "Failed to export monthly attendance Excel.";
+      if (err?.response?.data instanceof Blob) {
+        try {
+          const text = await err.response.data.text();
+          const parsed = JSON.parse(text);
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // ignore blob parse errors
+        }
+      } else if (err?.response?.data?.message) {
+        message = err.response.data.message;
+      }
+      toast.error(message);
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const fetchPendingApprovals = async () => {
     try {
@@ -977,7 +1018,59 @@ const AttendanceReports = () => {
             </p>
           </div>
 
-          <div style={{ display: "flex", gap: "12px" }}>
+          <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                background: "rgba(255, 255, 255, 0.08)",
+                padding: "6px 10px",
+                borderRadius: "10px",
+                border: "1px solid rgba(255, 255, 255, 0.14)",
+              }}
+            >
+              <input
+                type="month"
+                aria-label="Export attendance month"
+                value={exportMonth}
+                max={getIstDateValue().slice(0, 7)}
+                onChange={(e) => {
+                  if (e.target.value) setExportMonth(e.target.value);
+                }}
+                style={{
+                  background: "#0f172a",
+                  color: "#fff",
+                  border: "1px solid rgba(148, 163, 184, 0.35)",
+                  borderRadius: "6px",
+                  padding: "6px 8px",
+                  fontSize: "13px",
+                  colorScheme: "dark",
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => handleExportMonthlyExcel({ singleEmployee: false })}
+                disabled={exportingExcel}
+                style={{
+                  background: "#10b981",
+                  color: "#fff",
+                  border: "none",
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  fontWeight: "700",
+                  fontSize: "13px",
+                  cursor: exportingExcel ? "not-allowed" : "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  opacity: exportingExcel ? 0.7 : 1,
+                }}
+              >
+                <Download size={15} />
+                {exportingExcel ? "Exporting..." : "Export Monthly Excel"}
+              </button>
+            </div>
             <button
               onClick={fetchReports}
               style={{
@@ -1256,6 +1349,27 @@ const AttendanceReports = () => {
             }}
           >
             <PlusCircle size={15} /> Mark attendance
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExportMonthlyExcel({ singleEmployee: true })}
+            disabled={!selectedEmployeeId || exportingExcel}
+            style={{
+              padding: "10px 14px",
+              border: 0,
+              borderRadius: "8px",
+              background: selectedEmployeeId ? "#2563eb" : "#cbd5e1",
+              color: "#fff",
+              fontWeight: 700,
+              cursor: selectedEmployeeId && !exportingExcel ? "pointer" : "not-allowed",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              opacity: exportingExcel ? 0.7 : 1,
+            }}
+          >
+            <Download size={15} /> {exportingExcel ? "Exporting..." : "Export Excel"}
           </button>
         </div>
 

@@ -568,7 +568,7 @@ export const updateEmployeeService = async (
             role:
                 employeeData.role ??
                 employee.role,
-            is_active: targetStatus !== "INACTIVE",
+            is_active: !["INACTIVE", "SUSPENDED"].includes(targetStatus),
             is_deleted: false,
         };
 
@@ -612,6 +612,12 @@ export const updateEmployeeService = async (
                 targetUserId,
                 userUpdatePayload
             );
+            if (!userUpdatePayload.is_active) {
+                await client.query(
+                    `UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL;`,
+                    [targetUserId]
+                );
+            }
         }
 
         safeAuditLog({
@@ -640,6 +646,81 @@ export const updateEmployeeService = async (
         throw error;
     }
 
+};
+
+/* =====================================================
+ * Freeze / Unfreeze Employee Account
+ * ===================================================== */
+
+export const toggleEmployeeFreezeService = async (
+    id,
+    frozen,
+    currentUser,
+    req = {}
+) => {
+    const currentRole = String(currentUser?.role || "").toUpperCase();
+    if (!["HR", "ADMIN", "SUPER_ADMIN"].includes(currentRole)) {
+        throw new ApiError(403, "Only HR or an administrator can freeze or unfreeze employee accounts.");
+    }
+
+    return withTransaction(async (client) => {
+        const employee = await findEmployeeByIdRepository(client, id);
+        if (!employee) {
+            throw new ApiError(404, "Employee not found.");
+        }
+
+        if (employee.user_id && Number(employee.user_id) === Number(currentUser.id)) {
+            throw new ApiError(400, "You cannot freeze your own account.");
+        }
+
+        const targetRole = String(employee.role || "").toUpperCase();
+        if (currentRole === "HR" && ["SUPER_ADMIN", "ADMIN"].includes(targetRole)) {
+            throw new ApiError(403, "HR cannot freeze Admin or Super Admin accounts.");
+        }
+
+        const nextStatus = frozen ? "SUSPENDED" : "ACTIVE";
+        const nextIsActive = !frozen;
+
+        const updatedEmployee = await updateEmployeeRepository(client, id, {
+            status: nextStatus,
+            updated_by: currentUser.id,
+        });
+        invalidateReportVisibilityCache();
+
+        let targetUserId = employee.user_id;
+        if (!targetUserId && employee.email) {
+            const existingByEmail = await client.query(
+                `SELECT id FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) ORDER BY id DESC LIMIT 1;`,
+                [employee.email]
+            );
+            targetUserId = existingByEmail.rows[0]?.id || null;
+        }
+
+        if (targetUserId) {
+            await updateUserRepository(client, targetUserId, {
+                is_active: nextIsActive,
+                is_deleted: false,
+            });
+            if (frozen) {
+                await client.query(
+                    `UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL;`,
+                    [targetUserId]
+                );
+            }
+        }
+
+        safeAuditLog({
+            action: frozen ? "EMPLOYEE_ACCOUNT_FROZEN" : "EMPLOYEE_ACCOUNT_UNFROZEN",
+            module: "EMPLOYEE",
+            userId: currentUser.id,
+            role: currentUser.role,
+            entityId: id,
+            requestId: req.requestId,
+            ip: req.ip,
+        });
+
+        return updatedEmployee;
+    });
 };
 
 /* =====================================================

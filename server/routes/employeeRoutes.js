@@ -6,6 +6,7 @@ import {
   getLeadAssigneesController,
   getEmployeeByIdController,
   updateEmployeeController,
+  toggleEmployeeFreezeController,
   deleteEmployeeController,
   restoreEmployeeController,
   getEmployeeStatisticsController,
@@ -178,6 +179,14 @@ router.put(
   validateEmployeeId,
   validateUpdateEmployee,
   updateEmployeeController
+);
+
+router.patch(
+  "/:id/freeze",
+  authenticate,
+  authorize(PERMISSIONS.UPDATE_EMPLOYEE),
+  validateEmployeeId,
+  toggleEmployeeFreezeController
 );
 
 router.delete(

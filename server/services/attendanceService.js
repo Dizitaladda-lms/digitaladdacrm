@@ -9,6 +9,7 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import { getAttendanceWebAuthnConfig } from "../utils/attendanceWebAuthn.js";
+import { buildXlsxBuffer } from "../utils/xlsxBuilder.js";
 import { findEmployeeByUserIdRepository } from "../repositories/employeeRepository.js";
 import {
   getAttendanceSettingsRepository,
@@ -31,6 +32,7 @@ import {
   autoCheckOutOpenAttendancesRepository,
   getMyAttendanceHistoryRepository,
   getHRAttendanceReportsRepository,
+  getHRAttendanceMonthlyExportRepository,
   findEmployeeByIdForAttendanceRepository,
   upsertEmployeeAttendanceByHRRepository,
   getEmployeeAttendanceQuotaSummaryRepository,
@@ -1140,6 +1142,242 @@ export const getHRAttendanceReportsService = async (filters, currentUser) => {
   }
 
   return reportsData;
+};
+
+const formatIstTimeForExport = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+};
+
+const formatDateKey = (value) => {
+  if (!value) return "";
+  if (value instanceof Date) {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(value);
+  }
+  const str = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  return str;
+};
+
+const getDayLabel = (dateStr) => {
+  const parsed = new Date(`${dateStr}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+  }).format(parsed);
+};
+
+export const exportHRAttendanceMonthlyExcelService = async (filters = {}, currentUser) => {
+  const isHR = ["HR", "ADMIN", "SUPER_ADMIN"].includes(String(currentUser?.role || "").toUpperCase());
+  if (!isHR) {
+    throw new ApiError(403, "You are not authorized to export HR attendance reports.");
+  }
+
+  const todayIst = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+  const isValidDate = (value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+
+  let dateFrom = filters.date_from;
+  let dateTo = filters.date_to;
+  const monthParam = String(filters.month || "").trim();
+
+  if (!dateFrom && !dateTo) {
+    const targetMonth = /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : todayIst.slice(0, 7);
+    const [yearNum, monthNum] = targetMonth.split("-").map(Number);
+    if (!yearNum || !monthNum || monthNum < 1 || monthNum > 12) {
+      throw new ApiError(400, "Invalid month format. Expected YYYY-MM.");
+    }
+    const lastDay = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+    dateFrom = `${targetMonth}-01`;
+    const monthEnd = `${targetMonth}-${String(lastDay).padStart(2, "0")}`;
+    dateTo = monthEnd > todayIst ? todayIst : monthEnd;
+    if (dateFrom > todayIst) {
+      throw new ApiError(400, "Cannot export attendance for a future month.");
+    }
+  } else {
+    if (!isValidDate(dateFrom) || !isValidDate(dateTo)) {
+      throw new ApiError(400, "Valid start and end dates are required in YYYY-MM-DD format.");
+    }
+    if (dateFrom > dateTo) {
+      throw new ApiError(400, "The start date must be on or before the end date.");
+    }
+    if (dateTo > todayIst) {
+      dateTo = todayIst;
+    }
+  }
+
+  let employeeId = undefined;
+  if (filters.employee_id !== undefined && filters.employee_id !== "") {
+    employeeId = Number(filters.employee_id);
+    if (!Number.isInteger(employeeId) || employeeId <= 0) {
+      throw new ApiError(400, "A valid employee ID is required.");
+    }
+  }
+
+  const rows = await getHRAttendanceMonthlyExportRepository({
+    date_from: dateFrom,
+    date_to: dateTo,
+    employee_id: employeeId,
+    search: filters.search,
+    status: filters.status,
+  });
+
+  const summaryMap = new Map();
+  const dailyRows = [
+    [
+      "Date",
+      "Day",
+      "Employee Code",
+      "Employee Name",
+      "Department",
+      "Role",
+      "Status",
+      "Work Mode",
+      "Check-In (IST)",
+      "Check-Out (IST)",
+      "Worked Hours",
+      "Office Wi-Fi",
+    ],
+  ];
+
+  for (const row of rows) {
+    const empKey = row.employee_id;
+    if (!summaryMap.has(empKey)) {
+      summaryMap.set(empKey, {
+        employee_code: row.employee_code || `#${row.employee_id}`,
+        employee_name: row.employee_name || "Unknown",
+        department_name: row.department_name || "—",
+        designation: row.designation || "—",
+        role: row.role || "—",
+        employee_status: row.employee_status || "ACTIVE",
+        total_days: 0,
+        present: 0,
+        late: 0,
+        half_day: 0,
+        wfh_days: 0,
+        on_leave: 0,
+        week_off: 0,
+        absent: 0,
+        total_hours: 0,
+      });
+    }
+
+    const summary = summaryMap.get(empKey);
+    const statusUpper = String(row.status || "ABSENT").toUpperCase();
+    const workModeUpper = String(row.work_mode || "OFFICE").toUpperCase();
+    const hours = Number(row.live_hours || 0);
+
+    summary.total_days += 1;
+    summary.total_hours += Number.isFinite(hours) ? hours : 0;
+
+    if (statusUpper === "PRESENT") summary.present += 1;
+    else if (statusUpper === "LATE") summary.late += 1;
+    else if (statusUpper === "HALF_DAY") summary.half_day += 1;
+    else if (statusUpper === "ON_LEAVE" || statusUpper === "LEAVE") summary.on_leave += 1;
+    else if (statusUpper === "WEEK_OFF") summary.week_off += 1;
+    else if (statusUpper === "WFH") summary.present += 1;
+    else summary.absent += 1;
+
+    if (workModeUpper === "WFH" && ["PRESENT", "LATE", "HALF_DAY", "WFH"].includes(statusUpper)) {
+      summary.wfh_days += 1;
+    }
+
+    const dateStr = formatDateKey(row.date);
+    dailyRows.push([
+      dateStr,
+      getDayLabel(dateStr),
+      row.employee_code || `#${row.employee_id}`,
+      row.employee_name || "Unknown",
+      row.department_name || "—",
+      row.role || "—",
+      statusUpper,
+      workModeUpper,
+      formatIstTimeForExport(row.check_in_time),
+      formatIstTimeForExport(row.check_out_time),
+      Number((Number.isFinite(hours) ? hours : 0).toFixed(2)),
+      row.is_office_wifi ? "Yes" : "No",
+    ]);
+  }
+
+  const summaryRows = [
+    [
+      "Employee Code",
+      "Employee Name",
+      "Department",
+      "Designation",
+      "Role",
+      "Account Status",
+      "Total Days",
+      "Present",
+      "Late",
+      "Half Day",
+      "WFH Days",
+      "On Leave",
+      "Week Off",
+      "Absent",
+      "Total Worked Hours",
+    ],
+    ...Array.from(summaryMap.values()).map((s) => [
+      s.employee_code,
+      s.employee_name,
+      s.department_name,
+      s.designation,
+      s.role,
+      s.employee_status,
+      s.total_days,
+      s.present,
+      s.late,
+      s.half_day,
+      s.wfh_days,
+      s.on_leave,
+      s.week_off,
+      s.absent,
+      Number(s.total_hours.toFixed(2)),
+    ]),
+  ];
+
+  const buffer = buildXlsxBuffer([
+    { name: "Monthly Summary", rows: summaryRows },
+    { name: "Daily Attendance", rows: dailyRows },
+  ]);
+
+  const label = monthParam && /^\d{4}-\d{2}$/.test(monthParam)
+    ? monthParam
+    : `${dateFrom}_to_${dateTo}`;
+  const fileName = employeeId
+    ? `attendance-employee-${employeeId}-${label}.xlsx`
+    : `attendance-monthly-${label}.xlsx`;
+
+  return {
+    buffer,
+    fileName,
+    dateFrom,
+    dateTo,
+    totalEmployees: summaryMap.size,
+    totalRows: rows.length,
+  };
 };
 
 export const getOfficeIPsService = async () => {

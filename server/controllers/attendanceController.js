@@ -15,6 +15,7 @@ import {
   syncOfflineAttendanceService,
   getMyAttendanceHistoryService,
   getHRAttendanceReportsService,
+  exportHRAttendanceMonthlyExcelService,
   getOfficeIPsService,
   addOfficeIPService,
   deleteOfficeIPService,
@@ -98,6 +99,16 @@ export const getMyAttendanceHistory = asyncHandler(async (req, res) => {
 export const getHRAttendanceReports = asyncHandler(async (req, res) => {
   const result = await getHRAttendanceReportsService(req.query, req.user);
   return res.status(200).json(new ApiResponse(200, result, "HR attendance reports fetched successfully."));
+});
+
+export const exportHRAttendanceMonthlyExcel = asyncHandler(async (req, res) => {
+  const { buffer, fileName } = await exportHRAttendanceMonthlyExcelService(req.query, req.user);
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  );
+  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+  return res.status(200).send(buffer);
 });
 
 export const getCompanyPresence = asyncHandler(async (req, res) => {

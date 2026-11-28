@@ -23,6 +23,7 @@ import {
   syncOfflineAttendance,
   getMyAttendanceHistory,
   getHRAttendanceReports,
+  exportHRAttendanceMonthlyExcel,
   getCompanyPresence,
   setEmployeePresenceStatus,
   setEmployeeWorkMode,
@@ -82,6 +83,11 @@ router.patch(
 );
 
 // HR & Super Admin Attendance Reports & Manual Mark / Time Edit
+router.get(
+  "/hr-reports/export",
+  roleMiddleware(ROLES.HR, ROLES.ADMIN, ROLES.SUPER_ADMIN),
+  exportHRAttendanceMonthlyExcel
+);
 router.get(
   "/hr-reports",
   roleMiddleware(ROLES.HR, ROLES.ADMIN, ROLES.SUPER_ADMIN),

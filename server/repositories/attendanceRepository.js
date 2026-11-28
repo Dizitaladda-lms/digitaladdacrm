@@ -900,6 +900,108 @@ export const getHRAttendanceReportsRepository = async (filters = {}) => {
   }
 };
 
+export const getHRAttendanceMonthlyExportRepository = async ({
+  date_from,
+  date_to,
+  employee_id,
+  search = "",
+  status,
+} = {}) => {
+  const values = [date_from, date_to];
+  let index = 3;
+
+  let whereClause = ` WHERE e.is_deleted = FALSE `;
+  if (employee_id) {
+    whereClause += ` AND e.id = $${index} `;
+    values.push(Number(employee_id));
+    index++;
+  } else {
+    whereClause += ` AND e.status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED') `;
+  }
+
+  if (search && String(search).trim()) {
+    whereClause += `
+      AND (
+        e.full_name ILIKE $${index}
+        OR e.employee_code ILIKE $${index}
+        OR u.email ILIKE $${index}
+      )
+    `;
+    values.push(`%${String(search).trim()}%`);
+    index++;
+  }
+
+  let postJoinFilter = "";
+  if (status && String(status).toUpperCase() !== "ALL") {
+    const upperStatus = String(status).toUpperCase();
+    if (upperStatus === "ABSENT" || upperStatus === "NOT_CHECKED_IN") {
+      postJoinFilter = ` AND (a.id IS NULL OR UPPER(a.status) = 'ABSENT') `;
+    } else if (upperStatus === "WFH") {
+      postJoinFilter = ` AND (wm.work_mode = 'WFH' OR a.verification_method = 'WFH' OR a.check_in_location ILIKE '%Work From Home%') `;
+    } else {
+      postJoinFilter = ` AND UPPER(a.status) = $${index} `;
+      values.push(upperStatus);
+      index++;
+    }
+  }
+
+  const query = `
+    SELECT
+      e.id AS employee_id,
+      e.full_name AS employee_name,
+      e.employee_code,
+      e.designation,
+      e.role,
+      e.status AS employee_status,
+      d.department_name,
+      report_dates.report_date::date AS date,
+      a.check_in_time,
+      a.check_out_time,
+      COALESCE(a.is_office_wifi, false) AS is_office_wifi,
+      COALESCE(
+        wm.work_mode,
+        CASE
+          WHEN a.verification_method = 'WFH'
+            OR a.check_in_location ILIKE '%Work From Home%'
+          THEN 'WFH'
+          ELSE 'OFFICE'
+        END
+      ) AS work_mode,
+      COALESCE(a.status, 'ABSENT') AS status,
+      ROUND(
+        CASE
+          WHEN a.check_out_time IS NOT NULL THEN
+            COALESCE(
+              NULLIF(a.total_hours, 0.00),
+              (EXTRACT(EPOCH FROM (a.check_out_time - a.check_in_time)) / 3600.0)::numeric
+            )
+          WHEN a.check_in_time IS NOT NULL AND report_dates.report_date::date = CURRENT_DATE THEN
+            GREATEST(
+              0.00,
+              (EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - a.check_in_time)) / 3600.0)::numeric
+            )
+          WHEN a.check_in_time IS NOT NULL THEN COALESCE(NULLIF(a.total_hours, 0.00), 0.00)
+          ELSE 0.00
+        END,
+        2
+      ) AS live_hours
+    FROM generate_series($1::date, $2::date, INTERVAL '1 day') AS report_dates(report_date)
+    CROSS JOIN employees e
+    LEFT JOIN users u ON e.user_id = u.id
+    LEFT JOIN departments d ON d.id = e.department_id
+    LEFT JOIN daily_attendance a
+      ON a.employee_id = e.id AND a.date = report_dates.report_date::date
+    LEFT JOIN daily_employee_work_modes wm
+      ON wm.employee_id = e.id AND wm.work_date = report_dates.report_date::date
+    ${whereClause}
+    ${postJoinFilter}
+    ORDER BY e.full_name ASC, e.id ASC, report_dates.report_date ASC;
+  `;
+
+  const result = await pool.query(query, values);
+  return result.rows;
+};
+
 export const findEmployeeByIdForAttendanceRepository = async (employeeId) => {
   const result = await pool.query(
     `SELECT * FROM employees WHERE id = $1 AND is_deleted = FALSE LIMIT 1;`,

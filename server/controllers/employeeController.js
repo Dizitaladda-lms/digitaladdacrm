@@ -7,6 +7,7 @@ import {
     getActiveCounsellorsForLeadAssignmentService,
     getEmployeeByIdService,
     updateEmployeeService,
+    toggleEmployeeFreezeService,
     deleteEmployeeService,
     restoreEmployeeService,
     getEmployeeStatisticsService,
@@ -174,22 +175,45 @@ export const updateEmployeeController = asyncHandler(
             );
 
         return res.status(200).json(
-
             new ApiResponse(
-
                 200,
-
                 updatedEmployee,
-
                 "Employee updated successfully."
-
             )
-
         );
 
     }
 
 );
+
+/**
+ * =====================================================
+ * Freeze / Unfreeze Employee Account
+ * @route PATCH /api/employees/:id/freeze
+ * =====================================================
+ */
+export const toggleEmployeeFreezeController = asyncHandler(async (req, res) => {
+    const frozen = Boolean(req.body?.frozen);
+    const employee = await toggleEmployeeFreezeService(
+        req.params.id,
+        frozen,
+        req.user,
+        {
+            requestId: req.requestId,
+            ip: req.ip,
+        }
+    );
+
+    return res.status(200).json(
+        new ApiResponse(
+            200,
+            employee,
+            frozen
+                ? "Employee account frozen successfully."
+                : "Employee account unfrozen successfully."
+        )
+    );
+});
 
 
 /**

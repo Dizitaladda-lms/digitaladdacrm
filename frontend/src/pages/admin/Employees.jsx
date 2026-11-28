@@ -17,6 +17,8 @@ import {
   Pencil,
   CheckCircle2,
   AlertCircle,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -26,6 +28,7 @@ import {
   getEmployeeApprovalRequests,
   getEmployees,
   rejectEmployeeApprovalRequest,
+  toggleEmployeeFreeze,
   updateEmployee,
 } from "../../services/employeeService";
 import { getDepartments } from "../../services/departmentService";
@@ -141,6 +144,7 @@ const Employees = () => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [freezingId, setFreezingId] = useState(null);
   const [approvalRequests, setApprovalRequests] = useState([]);
   const [approvalActionId, setApprovalActionId] = useState(null);
 
@@ -486,6 +490,32 @@ const Employees = () => {
       toast.error(err?.response?.data?.message || "Could not update employee.");
     } finally {
       setEditSaving(false);
+    }
+  };
+
+  const handleToggleFreeze = async (employee) => {
+    const isFrozen = String(employee.status || "").toUpperCase() === "SUSPENDED";
+    const nextFrozen = !isFrozen;
+    const actionLabel = nextFrozen ? "freeze" : "unfreeze";
+    const confirmText = nextFrozen
+      ? `Are you sure you want to freeze ${employee.full_name}'s account? They will immediately lose access to the CRM until unfrozen.`
+      : `Unfreeze ${employee.full_name}'s account and restore CRM access?`;
+    if (!window.confirm(confirmText)) return;
+
+    try {
+      setFreezingId(employee.id);
+      await toggleEmployeeFreeze(employee.id, nextFrozen);
+      toast.success(
+        nextFrozen
+          ? `${employee.full_name}'s account has been frozen.`
+          : `${employee.full_name}'s account has been unfrozen.`
+      );
+      await load();
+    } catch (err) {
+      console.error(`Failed to ${actionLabel} employee account:`, err);
+      toast.error(err?.response?.data?.message || `Could not ${actionLabel} employee account.`);
+    } finally {
+      setFreezingId(null);
     }
   };
 
@@ -989,7 +1019,7 @@ const Employees = () => {
                   </td>
                   <td>
                     <span className={`employee-status ${employee.status === "ACTIVE" ? "active" : "inactive"}`}>
-                      {employee.status}
+                      {employee.status === "SUSPENDED" ? "FROZEN" : employee.status}
                     </span>
                   </td>
                   <td>
@@ -1165,6 +1195,52 @@ const Employees = () => {
                           <span>Edit</span>
                         </button>
                       )}
+
+                      {canManageLaptopAttendance &&
+                        Number(employee.user_id) !== Number(user?.id) &&
+                        !(
+                          String(user?.role || "").toUpperCase() === "HR" &&
+                          ["SUPER_ADMIN", "ADMIN"].includes(String(employee.role || "").toUpperCase())
+                        ) && (
+                          <button
+                            className="view-more-btn"
+                            type="button"
+                            disabled={freezingId === employee.id}
+                            onClick={() => handleToggleFreeze(employee)}
+                            style={{
+                              backgroundColor:
+                                String(employee.status || "").toUpperCase() === "SUSPENDED"
+                                  ? "#ECFDF5"
+                                  : "#FFF7ED",
+                              color:
+                                String(employee.status || "").toUpperCase() === "SUSPENDED"
+                                  ? "#047857"
+                                  : "#C2410C",
+                              border:
+                                String(employee.status || "").toUpperCase() === "SUSPENDED"
+                                  ? "1px solid #A7F3D0"
+                                  : "1px solid #FED7AA",
+                              fontWeight: 600,
+                            }}
+                            title={
+                              String(employee.status || "").toUpperCase() === "SUSPENDED"
+                                ? `Unfreeze ${employee.full_name}'s account`
+                                : `Freeze ${employee.full_name}'s account to block CRM access`
+                            }
+                          >
+                            {String(employee.status || "").toUpperCase() === "SUSPENDED" ? (
+                              <>
+                                <Unlock size={14} />
+                                <span>{freezingId === employee.id ? "Unfreezing..." : "Unfreeze"}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Lock size={14} />
+                                <span>{freezingId === employee.id ? "Freezing..." : "Freeze"}</span>
+                              </>
+                            )}
+                          </button>
+                        )}
 
                       <button
                         className="view-more-btn"

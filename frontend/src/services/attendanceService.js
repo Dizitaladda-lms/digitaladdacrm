@@ -95,6 +95,34 @@ export const getHRAttendanceReports = async (params = {}) => {
   return response.data;
 };
 
+export const exportHRAttendanceMonthlyExcel = async (params = {}) => {
+  const response = await axiosInstance.get("/attendance/hr-reports/export", {
+    params,
+    responseType: "blob",
+  });
+
+  const disposition = String(response.headers?.["content-disposition"] || "");
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const fallbackName = params.employee_id
+    ? `attendance-employee-${params.employee_id}-${params.month || "report"}.xlsx`
+    : `attendance-monthly-${params.month || "report"}.xlsx`;
+  const fileName = match?.[1] || fallbackName;
+
+  const blob = new Blob([response.data], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+
+  return { fileName };
+};
+
 export const upsertEmployeeAttendanceByHR = async (payload = {}) => {
   const response = await axiosInstance.post("/attendance/hr-manage", payload);
   return response.data;

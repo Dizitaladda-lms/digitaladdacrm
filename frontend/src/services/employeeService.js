@@ -65,6 +65,11 @@ export const updateEmployee = async (id, data) => {
   return response.data;
 };
 
+export const toggleEmployeeFreeze = async (id, frozen) => {
+  const response = await axiosInstance.patch(`/employees/${id}/freeze`, { frozen });
+  return response.data;
+};
+
 /**
  * ==========================================
  * Delete Employee
