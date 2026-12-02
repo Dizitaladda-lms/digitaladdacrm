@@ -41,6 +41,7 @@ import {
 } from "../../services/leadRoutingService";
 import EmployeePerformanceModal from "../../components/admin/employees/EmployeePerformanceModal";
 import EmployeeDeviceManager from "../../components/admin/employees/EmployeeDeviceManager";
+import PaginationControls from "../../components/common/PaginationControls";
 import { calculateLateArrival, format12hTime } from "../../utils/shiftTiming";
 import "../../styles/LeadManagement/LeadHeader.css";
 import "../../styles/LeadManagement/LeadStats.css";
@@ -274,6 +275,19 @@ const Employees = () => {
     }
     return employees;
   }, [employees, attendanceFilter, presentEmployees, absentEmployees, counsellors]);
+
+  const [empPage, setEmpPage] = useState(1);
+  const empPageSize = 15;
+  const empTotalPages = Math.max(1, Math.ceil(displayedEmployees.length / empPageSize));
+  const currentEmpPage = Math.min(empPage, empTotalPages);
+  const paginatedEmployees = useMemo(
+    () =>
+      displayedEmployees.slice(
+        (currentEmpPage - 1) * empPageSize,
+        currentEmpPage * empPageSize
+      ),
+    [displayedEmployees, currentEmpPage]
+  );
 
   const cards = [
     {
@@ -943,7 +957,7 @@ const Employees = () => {
                   </td>
                 </tr>
               ) : (
-                displayedEmployees.map((employee) => (
+                paginatedEmployees.map((employee) => (
                 <tr key={employee.id}>
                   <td>
                     <div className="employee-identity">
@@ -1282,6 +1296,17 @@ const Employees = () => {
               <h3>No employees found</h3>
               <p>Add your first employee to begin.</p>
             </div>
+          )}
+
+          {!loading && displayedEmployees.length > 0 && (
+            <PaginationControls
+              page={currentEmpPage}
+              totalPages={empTotalPages}
+              totalItems={displayedEmployees.length}
+              pageSize={empPageSize}
+              onPageChange={setEmpPage}
+              itemLabel="employees"
+            />
           )}
         </div>
       </section>

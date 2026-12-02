@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 import CollectFeeModal from "../../components/employee/admissions/CollectFeeModal";
 import FeeReceiptModal from "../../components/admissions/FeeReceiptModal";
 import LeadDetailsDrawer from "../../components/common/LeadDetailsDrawer/LeadDetailsDrawer";
+import PaginationControls from "../../components/common/PaginationControls";
 import { getAdmissions } from "../../services/admissionService";
 import { exportToCsv } from "../../utils/exportCsv";
 import { useAuth } from "../../context/AuthContext";
@@ -41,6 +42,8 @@ const MyAdmissions = () => {
     total_pending: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [admPage, setAdmPage] = useState(1);
+  const admPageSize = 15;
 
   // Filters & Search State
   const [search, setSearch] = useState("");
@@ -579,7 +582,12 @@ const MyAdmissions = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredAdmissions.map((item) => {
+                {filteredAdmissions
+                  .slice(
+                    (Math.min(admPage, Math.max(1, Math.ceil(filteredAdmissions.length / admPageSize))) - 1) * admPageSize,
+                    Math.min(admPage, Math.max(1, Math.ceil(filteredAdmissions.length / admPageSize))) * admPageSize
+                  )
+                  .map((item) => {
                   const total = Number(item.total_fee) || 0;
                   const paid = Number(item.paid_fee) || 0;
                   const pending = Number(item.pending_fee) || Math.max(0, total - paid);
@@ -756,6 +764,14 @@ const MyAdmissions = () => {
                 })}
               </tbody>
             </table>
+            <PaginationControls
+              page={Math.min(admPage, Math.max(1, Math.ceil(filteredAdmissions.length / admPageSize)))}
+              totalPages={Math.max(1, Math.ceil(filteredAdmissions.length / admPageSize))}
+              totalItems={filteredAdmissions.length}
+              pageSize={admPageSize}
+              onPageChange={setAdmPage}
+              itemLabel="admissions"
+            />
           </div>
         )}
       </div>

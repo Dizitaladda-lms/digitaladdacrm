@@ -15,12 +15,15 @@ import toast from "react-hot-toast";
 import { getTasks, updateTaskStatus } from "../../services/taskService";
 import { getReportById } from "../../services/reportService";
 import ReportDetailsModal from "../../components/reports/ReportDetailsModal";
+import PaginationControls from "../../components/common/PaginationControls";
 import { useAuth } from "../../context/AuthContext";
 import "./MyAssignedWork.css";
 
 const MyAssignedWork = () => {
   const { user } = useAuth();
   const [tasks, setTasks] = useState([]);
+  const [taskPage, setTaskPage] = useState(1);
+  const taskPageSize = 10;
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
 
@@ -103,7 +106,12 @@ const MyAssignedWork = () => {
 
       {/* Task List */}
       <div className="assigned-tasks-list">
-        {tasks.map((task) => (
+        {tasks
+          .slice(
+            (Math.min(taskPage, Math.max(1, Math.ceil(tasks.length / taskPageSize))) - 1) * taskPageSize,
+            Math.min(taskPage, Math.max(1, Math.ceil(tasks.length / taskPageSize))) * taskPageSize
+          )
+          .map((task) => (
           <div key={task.id} className={`task-card ${task.status?.toLowerCase()}`}>
             <div className="task-card-header">
               <div className="task-header-left">
@@ -193,6 +201,17 @@ const MyAssignedWork = () => {
             <h3>No assigned work tasks</h3>
             <p>You have no pending project assignments or report revision requests.</p>
           </div>
+        )}
+
+        {!loading && tasks.length > 0 && (
+          <PaginationControls
+            page={Math.min(taskPage, Math.max(1, Math.ceil(tasks.length / taskPageSize)))}
+            totalPages={Math.max(1, Math.ceil(tasks.length / taskPageSize))}
+            totalItems={tasks.length}
+            pageSize={taskPageSize}
+            onPageChange={setTaskPage}
+            itemLabel="tasks"
+          />
         )}
       </div>
 

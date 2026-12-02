@@ -501,18 +501,42 @@ export const updateAttendanceCheckOutRepository = async (client, {
   }
 };
 
-// Close only still-open records for the current IST date. The WHERE condition
-// makes this safe if more than one server instance runs the scheduled job.
-export const autoCheckOutOpenAttendancesRepository = async ({ date, checkOutTime }) => {
+// Close still-open attendance records at 7:00 PM IST.
+// When includeToday is true (>= 7:00 PM IST), closes both today's and any missed past days.
+// When includeToday is false (< 7:00 PM IST), closes only missed past days (date < today).
+export const autoCheckOutOpenAttendancesRepository = async ({
+  date,
+  checkOutTime,
+  includeToday = true,
+}) => {
+  const dateOp = includeToday ? "<=" : "<";
   const result = await pool.query(
     `
       UPDATE daily_attendance
       SET
-        check_out_time = $2::timestamptz,
+        check_out_time = GREATEST(
+          check_in_time,
+          CASE
+            WHEN date = $1::date THEN $2::timestamptz
+            ELSE ((date::text || 'T19:00:00+05:30')::timestamptz)
+          END
+        ),
         total_hours = ROUND(
           GREATEST(
             0.00,
-            (EXTRACT(EPOCH FROM ($2::timestamptz - COALESCE(check_in_time, $2::timestamptz))) / 3600.0)::numeric
+            (
+              EXTRACT(
+                EPOCH FROM (
+                  GREATEST(
+                    check_in_time,
+                    CASE
+                      WHEN date = $1::date THEN $2::timestamptz
+                      ELSE ((date::text || 'T19:00:00+05:30')::timestamptz)
+                    END
+                  ) - COALESCE(check_in_time, $2::timestamptz)
+                )
+              ) / 3600.0
+            )::numeric
           ),
           2
         ),
@@ -520,7 +544,7 @@ export const autoCheckOutOpenAttendancesRepository = async ({ date, checkOutTime
         check_out_lng = COALESCE(check_out_lng, check_in_lng),
         check_out_location = 'System auto-checkout at 7:00 PM (IST)',
         updated_at = CURRENT_TIMESTAMP
-      WHERE date = $1::date
+      WHERE date ${dateOp} $1::date
         AND check_in_time IS NOT NULL
         AND check_out_time IS NULL
       RETURNING id, employee_id, date, check_in_time, check_out_time, total_hours;
@@ -623,7 +647,15 @@ export const getHRAttendanceReportsRepository = async (filters = {}) => {
               ELSE 'OFFICE'
             END
           ) AS work_mode,
-          COALESCE(a.status, 'ABSENT') AS status,
+          COALESCE(
+            a.status,
+            CASE
+              WHEN UPPER(COALESCE(roster_day.status, '')) IN ('WEEK_OFF', 'OFF') THEN 'WEEK_OFF'
+              WHEN UPPER(COALESCE(roster_day.status, '')) IN ('LEAVE', 'PLANNED_LEAVE') THEN 'ON_LEAVE'
+              ELSE 'ABSENT'
+            END
+          ) AS status,
+          roster_day.status AS roster_status,
           a.check_in_lat,
           a.check_in_lng,
           a.check_in_location,
@@ -664,6 +696,17 @@ export const getHRAttendanceReportsRepository = async (filters = {}) => {
           ON a.employee_id = e.id AND a.date = report_dates.report_date::date
         LEFT JOIN daily_employee_work_modes wm
           ON wm.employee_id = e.id AND wm.work_date = report_dates.report_date::date
+        LEFT JOIN employee_monthly_rosters roster
+          ON roster.employee_id = e.id
+          AND roster.year = EXTRACT(YEAR FROM report_dates.report_date)::int
+          AND roster.month = EXTRACT(MONTH FROM report_dates.report_date)::int
+          AND roster.status = 'APPROVED'
+        LEFT JOIN LATERAL (
+          SELECT day_entry->>'status' AS status
+          FROM jsonb_array_elements(COALESCE(roster.days_data, '[]'::jsonb)) AS day_entry
+          WHERE (day_entry->>'day')::int = EXTRACT(DAY FROM report_dates.report_date)::int
+          LIMIT 1
+        ) roster_day ON TRUE
         ORDER BY report_dates.report_date DESC;
       `,
       values
@@ -724,6 +767,17 @@ export const getHRAttendanceReportsRepository = async (filters = {}) => {
       LEFT JOIN users u ON e.user_id = u.id
       LEFT JOIN daily_attendance a ON a.employee_id = e.id AND a.date = $${dateParamIndex}::date
       LEFT JOIN daily_employee_work_modes wm ON wm.employee_id = e.id AND wm.work_date = $${dateParamIndex}::date
+      LEFT JOIN employee_monthly_rosters roster
+        ON roster.employee_id = e.id
+        AND roster.year = EXTRACT(YEAR FROM $${dateParamIndex}::date)::int
+        AND roster.month = EXTRACT(MONTH FROM $${dateParamIndex}::date)::int
+        AND roster.status = 'APPROVED'
+      LEFT JOIN LATERAL (
+        SELECT day_entry->>'status' AS status
+        FROM jsonb_array_elements(COALESCE(roster.days_data, '[]'::jsonb)) AS day_entry
+        WHERE (day_entry->>'day')::int = EXTRACT(DAY FROM $${dateParamIndex}::date)::int
+        LIMIT 1
+      ) roster_day ON TRUE
       ${whereClause}
     `;
 
@@ -740,7 +794,15 @@ export const getHRAttendanceReportsRepository = async (filters = {}) => {
         a.ip_address,
         COALESCE(a.is_office_wifi, false) AS is_office_wifi,
         COALESCE(wm.work_mode, CASE WHEN a.verification_method = 'WFH' OR a.check_in_location ILIKE '%Work From Home%' THEN 'WFH' ELSE 'OFFICE' END) AS work_mode,
-        COALESCE(a.status, 'NOT_CHECKED_IN') AS status,
+        COALESCE(
+          a.status,
+          CASE
+            WHEN UPPER(COALESCE(roster_day.status, '')) IN ('WEEK_OFF', 'OFF') THEN 'WEEK_OFF'
+            WHEN UPPER(COALESCE(roster_day.status, '')) IN ('LEAVE', 'PLANNED_LEAVE') THEN 'ON_LEAVE'
+            ELSE 'NOT_CHECKED_IN'
+          END
+        ) AS status,
+        roster_day.status AS roster_status,
         a.check_in_lat,
         a.check_in_lng,
         a.check_in_location,
@@ -774,6 +836,18 @@ export const getHRAttendanceReportsRepository = async (filters = {}) => {
       LEFT JOIN users u ON e.user_id = u.id
       LEFT JOIN departments d ON e.department_id = d.id
       LEFT JOIN daily_attendance a ON a.employee_id = e.id AND a.date = $${dateParamIndex}::date
+      LEFT JOIN daily_employee_work_modes wm ON wm.employee_id = e.id AND wm.work_date = $${dateParamIndex}::date
+      LEFT JOIN employee_monthly_rosters roster
+        ON roster.employee_id = e.id
+        AND roster.year = EXTRACT(YEAR FROM $${dateParamIndex}::date)::int
+        AND roster.month = EXTRACT(MONTH FROM $${dateParamIndex}::date)::int
+        AND roster.status = 'APPROVED'
+      LEFT JOIN LATERAL (
+        SELECT day_entry->>'status' AS status
+        FROM jsonb_array_elements(COALESCE(roster.days_data, '[]'::jsonb)) AS day_entry
+        WHERE (day_entry->>'day')::int = EXTRACT(DAY FROM $${dateParamIndex}::date)::int
+        LIMIT 1
+      ) roster_day ON TRUE
       ${whereClause}
       ORDER BY 
         CASE WHEN a.check_in_time IS NOT NULL THEN 0 ELSE 1 END,
@@ -967,7 +1041,14 @@ export const getHRAttendanceMonthlyExportRepository = async ({
           ELSE 'OFFICE'
         END
       ) AS work_mode,
-      COALESCE(a.status, 'ABSENT') AS status,
+      COALESCE(
+        a.status,
+        CASE
+          WHEN UPPER(COALESCE(roster_day.status, '')) IN ('WEEK_OFF', 'OFF') THEN 'WEEK_OFF'
+          WHEN UPPER(COALESCE(roster_day.status, '')) IN ('LEAVE', 'PLANNED_LEAVE') THEN 'ON_LEAVE'
+          ELSE 'ABSENT'
+        END
+      ) AS status,
       ROUND(
         CASE
           WHEN a.check_out_time IS NOT NULL THEN
@@ -993,6 +1074,17 @@ export const getHRAttendanceMonthlyExportRepository = async ({
       ON a.employee_id = e.id AND a.date = report_dates.report_date::date
     LEFT JOIN daily_employee_work_modes wm
       ON wm.employee_id = e.id AND wm.work_date = report_dates.report_date::date
+    LEFT JOIN employee_monthly_rosters roster
+      ON roster.employee_id = e.id
+      AND roster.year = EXTRACT(YEAR FROM report_dates.report_date)::int
+      AND roster.month = EXTRACT(MONTH FROM report_dates.report_date)::int
+      AND roster.status = 'APPROVED'
+    LEFT JOIN LATERAL (
+      SELECT day_entry->>'status' AS status
+      FROM jsonb_array_elements(COALESCE(roster.days_data, '[]'::jsonb)) AS day_entry
+      WHERE (day_entry->>'day')::int = EXTRACT(DAY FROM report_dates.report_date)::int
+      LIMIT 1
+    ) roster_day ON TRUE
     ${whereClause}
     ${postJoinFilter}
     ORDER BY e.full_name ASC, e.id ASC, report_dates.report_date ASC;
@@ -1000,6 +1092,28 @@ export const getHRAttendanceMonthlyExportRepository = async ({
 
   const result = await pool.query(query, values);
   return result.rows;
+};
+
+export const findApprovedRosterDayForDateRepository = async (employeeId, dateStr) => {
+  const result = await pool.query(
+    `
+      SELECT
+        day_entry->>'status' AS status,
+        day_entry->>'shift_start' AS shift_start,
+        day_entry->>'shift_end' AS shift_end,
+        day_entry->>'notes' AS notes
+      FROM employee_monthly_rosters r,
+      LATERAL jsonb_array_elements(COALESCE(r.days_data, '[]'::jsonb)) AS day_entry
+      WHERE r.employee_id = $1
+        AND r.year = EXTRACT(YEAR FROM $2::date)::int
+        AND r.month = EXTRACT(MONTH FROM $2::date)::int
+        AND r.status = 'APPROVED'
+        AND (day_entry->>'day')::int = EXTRACT(DAY FROM $2::date)::int
+      LIMIT 1;
+    `,
+    [employeeId, dateStr]
+  );
+  return result.rows[0] || null;
 };
 
 export const findEmployeeByIdForAttendanceRepository = async (employeeId) => {

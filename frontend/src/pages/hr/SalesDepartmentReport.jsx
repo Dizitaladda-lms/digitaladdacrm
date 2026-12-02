@@ -25,6 +25,7 @@ import { useAuth } from "../../context/AuthContext";
 import ReportDetailsModal from "../../components/reports/ReportDetailsModal";
 import { formatWorkHours } from "../../utils/shiftTiming";
 import EmployeePerformanceModal from "../../components/admin/employees/EmployeePerformanceModal";
+import PaginationControls from "../../components/common/PaginationControls";
 
 const SalesDepartmentReport = () => {
   const { user } = useAuth();
@@ -34,6 +35,9 @@ const SalesDepartmentReport = () => {
   const canSeeSalesReport = isSuperAdmin || isHR;
 
   const [loading, setLoading] = useState(false);
+  const [counsellorPage, setCounsellorPage] = useState(1);
+  const [reportPage, setReportPage] = useState(1);
+  const salesPageSize = 15;
   const [dateRangeMode, setDateRangeMode] = useState("TODAY"); // "TODAY" | "THIS_WEEK" | "THIS_MONTH" | "ALL_TIME" | "CUSTOM"
   const [startDate, setStartDate] = useState(
     new Date().toISOString().split("T")[0]
@@ -507,7 +511,12 @@ const SalesDepartmentReport = () => {
                   </td>
                 </tr>
               ) : (
-                counsellors.map((c) => {
+                counsellors
+                  .slice(
+                    (Math.min(counsellorPage, Math.max(1, Math.ceil(counsellors.length / salesPageSize))) - 1) * salesPageSize,
+                    Math.min(counsellorPage, Math.max(1, Math.ceil(counsellors.length / salesPageSize))) * salesPageSize
+                  )
+                  .map((c) => {
                   const isPresent = c.today_attendance_status === "PRESENT";
                   const conversion = parseFloat(c.conversion_rate || 0);
                   const initials = c.employee_name ? c.employee_name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) : "CN";
@@ -644,6 +653,16 @@ const SalesDepartmentReport = () => {
               )}
             </tbody>
           </table>
+          {counsellors.length > 0 && (
+            <PaginationControls
+              page={Math.min(counsellorPage, Math.max(1, Math.ceil(counsellors.length / salesPageSize)))}
+              totalPages={Math.max(1, Math.ceil(counsellors.length / salesPageSize))}
+              totalItems={counsellors.length}
+              pageSize={salesPageSize}
+              onPageChange={setCounsellorPage}
+              itemLabel="team members"
+            />
+          )}
         </div>
       </div>
 
@@ -705,7 +724,12 @@ const SalesDepartmentReport = () => {
                 </tr>
               </thead>
               <tbody>
-                {reports.map((row) => (
+                {reports
+                  .slice(
+                    (Math.min(reportPage, Math.max(1, Math.ceil(reports.length / salesPageSize))) - 1) * salesPageSize,
+                    Math.min(reportPage, Math.max(1, Math.ceil(reports.length / salesPageSize))) * salesPageSize
+                  )
+                  .map((row) => (
                   <tr key={row.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                     <td style={{ padding: "14px 18px" }}>
                       <div style={{ fontWeight: "700", color: "#0f172a" }}>{row.user_name}</div>
@@ -767,6 +791,16 @@ const SalesDepartmentReport = () => {
                 ))}
               </tbody>
             </table>
+            {reports.length > 0 && (
+              <PaginationControls
+                page={Math.min(reportPage, Math.max(1, Math.ceil(reports.length / salesPageSize)))}
+                totalPages={Math.max(1, Math.ceil(reports.length / salesPageSize))}
+                totalItems={reports.length}
+                pageSize={salesPageSize}
+                onPageChange={setReportPage}
+                itemLabel="reports"
+              />
+            )}
           </div>
         )}
       </div>

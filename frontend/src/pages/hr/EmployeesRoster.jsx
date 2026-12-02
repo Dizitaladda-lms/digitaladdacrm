@@ -30,6 +30,7 @@ import {
 } from "../../services/rosterService";
 import { getDepartments } from "../../services/departmentService";
 import { format12hTime } from "../../utils/shiftTiming";
+import PaginationControls from "../../components/common/PaginationControls";
 import "./EmployeesRoster.css";
 
 const MONTH_NAMES = [
@@ -194,6 +195,19 @@ const EmployeesRoster = () => {
         r.department_name?.toLowerCase().includes(term)
     );
   }, [data.rosters, searchTerm]);
+
+  const [rosterPage, setRosterPage] = useState(1);
+  const rosterPageSize = 15;
+  const rosterTotalPages = Math.max(1, Math.ceil(displayedRosters.length / rosterPageSize));
+  const currentRosterPage = Math.min(rosterPage, rosterTotalPages);
+  const paginatedRosters = useMemo(
+    () =>
+      displayedRosters.slice(
+        (currentRosterPage - 1) * rosterPageSize,
+        currentRosterPage * rosterPageSize
+      ),
+    [displayedRosters, currentRosterPage]
+  );
 
   // Days count in current month for matrix headers
   const daysInMonth = useMemo(() => {
@@ -416,7 +430,7 @@ const EmployeesRoster = () => {
                 </tr>
               </thead>
               <tbody>
-                {displayedRosters.map((row) => {
+                {paginatedRosters.map((row) => {
                   const status = row.status || "NOT_SUBMITTED";
                   const isSubmitted = status === "SUBMITTED";
                   const isChangeReq = status === "CHANGE_REQUESTED";
@@ -559,7 +573,7 @@ const EmployeesRoster = () => {
                 </tr>
               </thead>
               <tbody>
-                {displayedRosters.map((row) => {
+                {paginatedRosters.map((row) => {
                   const daysMap = {};
                   (row.days_data || []).forEach((d) => {
                     daysMap[d.day] = d;
@@ -621,6 +635,16 @@ const EmployeesRoster = () => {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && displayedRosters.length > 0 && (
+          <PaginationControls
+            page={currentRosterPage}
+            totalPages={rosterTotalPages}
+            totalItems={displayedRosters.length}
+            pageSize={rosterPageSize}
+            onPageChange={setRosterPage}
+            itemLabel="employees"
+          />
         )}
       </div>
 

@@ -33,6 +33,7 @@ import {
   getMyAttendanceHistoryRepository,
   getHRAttendanceReportsRepository,
   getHRAttendanceMonthlyExportRepository,
+  findApprovedRosterDayForDateRepository,
   findEmployeeByIdForAttendanceRepository,
   upsertEmployeeAttendanceByHRRepository,
   getEmployeeAttendanceQuotaSummaryRepository,
@@ -150,15 +151,21 @@ const getIstDateString = (now = new Date()) => {
 export const runScheduledAutoCheckout = async (now = new Date()) => {
   const date = getIstDateString(now);
   const checkOutTime = new Date(`${date}T19:00:00+05:30`);
-
-  if (now.getTime() < checkOutTime.getTime()) {
-    return [];
-  }
+  const includeToday = now.getTime() >= checkOutTime.getTime();
 
   return autoCheckOutOpenAttendancesRepository({
     date,
     checkOutTime: checkOutTime.toISOString(),
+    includeToday,
   });
+};
+
+let lastLazyAutoCheckoutAt = 0;
+const ensureAutoCheckoutSettled = async () => {
+  const nowMs = Date.now();
+  if (nowMs - lastLazyAutoCheckoutAt < 60_000) return;
+  lastLazyAutoCheckoutAt = nowMs;
+  await runScheduledAutoCheckout().catch(() => {});
 };
 
 /**
@@ -219,6 +226,7 @@ export const requiresIOSFaceVerification = (req) =>
 // ==========================================
 
 export const getMyBiometricStatusService = async (currentUser, dateStr = null, req = null) => {
+  await ensureAutoCheckoutSettled();
   const employee = await getEmployeeId(currentUser);
   const biometric = await findEmployeeBiometricRepository(employee.id);
   const todayAttendance = await findTodayAttendanceRepository(employee.id, dateStr);
@@ -677,8 +685,11 @@ export const checkInAttendanceService = async (payload = {}, currentUser, req) =
     day: "2-digit",
   }).format(new Date());
 
-  // Calculate if check-in is late based on IST office schedule
-  let status = "PRESENT";
+  const rosterDay = await findApprovedRosterDayForDateRepository(employee.id, todayStr).catch(() => null);
+  const rosterDayStatus = String(rosterDay?.status || "").toUpperCase();
+
+  // Calculate if check-in is late based on IST office schedule (preferring approved monthly roster shift_start)
+  let status = rosterDayStatus === "HALF_DAY" ? "HALF_DAY" : "PRESENT";
   try {
     const now = new Date();
     const istFormatter = new Intl.DateTimeFormat("en-US", {
@@ -721,7 +732,14 @@ export const checkInAttendanceService = async (payload = {}, currentUser, req) =
       }
     }
 
-    if (currentMins > expectedMins) {
+    if (rosterDay?.shift_start && /^\d{1,2}:\d{2}$/.test(String(rosterDay.shift_start).trim())) {
+      const [rosterHour, rosterMinute] = String(rosterDay.shift_start).trim().split(":").map(Number);
+      if (!isNaN(rosterHour) && !isNaN(rosterMinute)) {
+        expectedMins = rosterHour * 60 + rosterMinute;
+      }
+    }
+
+    if (status !== "HALF_DAY" && currentMins > expectedMins) {
       status = "LATE";
     }
   } catch (err) {
@@ -1089,6 +1107,8 @@ export const getHRAttendanceReportsService = async (filters, currentUser) => {
   if (!isHR) {
     throw new ApiError(403, "You are not authorized to view HR attendance reports.");
   }
+
+  await ensureAutoCheckoutSettled();
 
   if (filters.employee_id !== undefined && filters.employee_id !== "") {
     const employeeId = Number(filters.employee_id);

@@ -18,6 +18,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import LeadDetailsDrawer from "../../components/common/LeadDetailsDrawer/LeadDetailsDrawer";
 import UpdateFollowupModal from "../../components/employee/followups/UpdateFollowupModal";
+import PaginationControls from "../../components/common/PaginationControls";
 import { getFollowups } from "../../services/followupService";
 import { exportToCsv } from "../../utils/exportCsv";
 import { useAuth } from "../../context/AuthContext";
@@ -39,6 +40,8 @@ const MyFollowups = () => {
   const leadsPath = isSalesHeadOrAdmin ? "/employee/lead-management" : "/employee/leads";
   const [followups, setFollowups] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [followupPage, setFollowupPage] = useState(1);
+  const followupPageSize = 15;
   const [activeFilter, setActiveFilter] = useState(() => searchParams.get("filter") || "All");
 
   // Drawer state
@@ -768,7 +771,12 @@ const MyFollowups = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredFollowups.map((item) => {
+                {filteredFollowups
+                  .slice(
+                    (Math.min(followupPage, Math.max(1, Math.ceil(filteredFollowups.length / followupPageSize))) - 1) * followupPageSize,
+                    Math.min(followupPage, Math.max(1, Math.ceil(filteredFollowups.length / followupPageSize))) * followupPageSize
+                  )
+                  .map((item) => {
                   const leadName =
                     item.lead_name || item.full_name || "Student Lead";
                   const mobile = item.mobile || item.lead_mobile || "";
@@ -1114,6 +1122,14 @@ const MyFollowups = () => {
                 })}
               </tbody>
             </table>
+            <PaginationControls
+              page={Math.min(followupPage, Math.max(1, Math.ceil(filteredFollowups.length / followupPageSize)))}
+              totalPages={Math.max(1, Math.ceil(filteredFollowups.length / followupPageSize))}
+              totalItems={filteredFollowups.length}
+              pageSize={followupPageSize}
+              onPageChange={setFollowupPage}
+              itemLabel="follow-ups"
+            />
           </div>
         )}
       </div>

@@ -23,6 +23,7 @@ import { getEmployees } from "../../services/employeeService";
 import { getDepartments } from "../../services/departmentService";
 import { getReportById } from "../../services/reportService";
 import ReportDetailsModal from "../../components/reports/ReportDetailsModal";
+import PaginationControls from "../../components/common/PaginationControls";
 import { useAuth } from "../../context/AuthContext";
 import "./AdminWorkAssignments.css";
 
@@ -31,6 +32,8 @@ const AdminWorkAssignments = () => {
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
 
   const [tasks, setTasks] = useState([]);
+  const [taskPage, setTaskPage] = useState(1);
+  const taskPageSize = 15;
   const [employees, setEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -343,7 +346,12 @@ const AdminWorkAssignments = () => {
               </tr>
             </thead>
             <tbody>
-              {tasks.map((task) => (
+              {tasks
+                .slice(
+                  (Math.min(taskPage, Math.max(1, Math.ceil(tasks.length / taskPageSize))) - 1) * taskPageSize,
+                  Math.min(taskPage, Math.max(1, Math.ceil(tasks.length / taskPageSize))) * taskPageSize
+                )
+                .map((task) => (
                 <tr key={task.id}>
                   <td style={{ maxWidth: "260px" }}>
                     <strong style={{ color: "#0F172A", display: "block" }}>{task.title}</strong>
@@ -434,6 +442,17 @@ const AdminWorkAssignments = () => {
               <h4 style={{ margin: "8px 0 0 0" }}>No work tasks assigned yet</h4>
               <p style={{ margin: 0, fontSize: "13px" }}>Click "Assign New Work" to delegate project tasks.</p>
             </div>
+          )}
+
+          {!loading && tasks.length > 0 && (
+            <PaginationControls
+              page={Math.min(taskPage, Math.max(1, Math.ceil(tasks.length / taskPageSize)))}
+              totalPages={Math.max(1, Math.ceil(tasks.length / taskPageSize))}
+              totalItems={tasks.length}
+              pageSize={taskPageSize}
+              onPageChange={setTaskPage}
+              itemLabel="tasks"
+            />
           )}
         </div>
       </section>

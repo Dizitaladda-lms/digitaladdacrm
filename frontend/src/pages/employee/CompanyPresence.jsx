@@ -7,6 +7,7 @@ import {
   setEmployeeWorkMode,
 } from "../../services/attendanceService";
 import HRAttendanceEditModal from "../../components/attendance/HRAttendanceEditModal";
+import PaginationControls from "../../components/common/PaginationControls";
 import { useAuth } from "../../context/AuthContext";
 import "./CompanyPresence.css";
 
@@ -133,6 +134,19 @@ const CompanyPresence = () => {
       return matchesStatus && matchesDepartment && matchesQuery;
     });
   }, [employees, query, statusFilter, departmentFilter]);
+
+  const [presencePage, setPresencePage] = useState(1);
+  const presencePageSize = 15;
+  const presenceTotalPages = Math.max(1, Math.ceil(filteredEmployees.length / presencePageSize));
+  const currentPresencePage = Math.min(presencePage, presenceTotalPages);
+  const paginatedEmployees = useMemo(
+    () =>
+      filteredEmployees.slice(
+        (currentPresencePage - 1) * presencePageSize,
+        currentPresencePage * presencePageSize
+      ),
+    [filteredEmployees, currentPresencePage]
+  );
 
   const handleWorkModeChange = async (employee, workMode) => {
     try {
@@ -380,7 +394,7 @@ const CompanyPresence = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredEmployees.map((employee) => {
+                {paginatedEmployees.map((employee) => {
                   const attendanceStatus = String(employee.attendance_status || "ABSENT").toUpperCase();
                   const workMode = String(employee.work_mode || "OFFICE").toUpperCase();
                   const isIntern =
@@ -496,6 +510,14 @@ const CompanyPresence = () => {
                 })}
               </tbody>
             </table>
+            <PaginationControls
+              page={currentPresencePage}
+              totalPages={presenceTotalPages}
+              totalItems={filteredEmployees.length}
+              pageSize={presencePageSize}
+              onPageChange={setPresencePage}
+              itemLabel="employees"
+            />
           </div>
         )}
       </section>

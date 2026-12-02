@@ -29,10 +29,13 @@ import {
 } from "../../services/admissionService";
 import { exportToCSV } from "../../utils/exportCsv";
 import FeeReceiptModal from "../../components/admissions/FeeReceiptModal";
+import PaginationControls from "../../components/common/PaginationControls";
 import "./AdmissionManagement.css";
 
 const AdmissionManagement = () => {
   const [admissions, setAdmissions] = useState([]);
+  const [admPage, setAdmPage] = useState(1);
+  const admPageSize = 15;
   const [stats, setStats] = useState({
     total_admissions: 0,
     total_revenue: 0,
@@ -424,7 +427,12 @@ const AdmissionManagement = () => {
                 </td>
               </tr>
             ) : (
-              admissions.map((adm) => {
+              admissions
+                .slice(
+                  (Math.min(admPage, Math.max(1, Math.ceil(admissions.length / admPageSize))) - 1) * admPageSize,
+                  Math.min(admPage, Math.max(1, Math.ceil(admissions.length / admPageSize))) * admPageSize
+                )
+                .map((adm) => {
                 const total = Number(adm.total_fee || 0);
                 const paid = Number(adm.paid_fee || 0);
                 const pending = Number(adm.pending_fee || 0);
@@ -593,6 +601,16 @@ const AdmissionManagement = () => {
             )}
           </tbody>
         </table>
+        {!loading && admissions.length > 0 && (
+          <PaginationControls
+            page={Math.min(admPage, Math.max(1, Math.ceil(admissions.length / admPageSize)))}
+            totalPages={Math.max(1, Math.ceil(admissions.length / admPageSize))}
+            totalItems={admissions.length}
+            pageSize={admPageSize}
+            onPageChange={setAdmPage}
+            itemLabel="admissions"
+          />
+        )}
       </div>
 
       {/* Payment Modal */}

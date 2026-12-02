@@ -14,11 +14,7 @@ import {
   getDeviceType,
   setDeviceCookie,
 } from "../utils/deviceBinding.js";
-import { ACCESS_TOKEN_COOKIE_NAME, clearAuthCookies } from "../utils/authCookies.js";
-import {
-  isAfterEveningLogoutCutoff,
-  isRoleSubjectToEveningLogout,
-} from "../utils/accessWindow.js";
+import { ACCESS_TOKEN_COOKIE_NAME } from "../utils/authCookies.js";
 
 const allowBearerTokens = process.env.AUTH_ALLOW_BEARER === "true";
 
@@ -106,19 +102,6 @@ const authMiddleware = async (req, res, next) => {
         new ApiError(
           HTTP_STATUS.UNAUTHORIZED,
           "This account no longer exists."
-        )
-      );
-    }
-
-    /**
-     * Auto-logout employees after 7:00 PM IST
-     */
-    if (isRoleSubjectToEveningLogout(user.role) && isAfterEveningLogoutCutoff()) {
-      clearAuthCookies(res);
-      return next(
-        new ApiError(
-          HTTP_STATUS.UNAUTHORIZED,
-          "CRM access is closed after 7:00 PM IST. You have been automatically logged out."
         )
       );
     }
