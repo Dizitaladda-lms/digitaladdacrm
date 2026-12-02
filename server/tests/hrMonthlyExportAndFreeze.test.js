@@ -185,6 +185,22 @@ describe("exportHRAttendanceMonthlyExcelService", () => {
         employee_status: "ACTIVE",
         department_name: "Admissions",
         date: "2026-11-03",
+        status: "HALF_DAY",
+        work_mode: "OFFICE",
+        check_in_time: "2026-11-03T04:30:00.000Z",
+        check_out_time: "2026-11-03T08:30:00.000Z",
+        live_hours: "4.00",
+        is_office_wifi: true,
+      },
+      {
+        employee_id: 10,
+        employee_name: "Priya Sharma",
+        employee_code: "EMP010",
+        designation: "Counsellor",
+        role: "COUNSELLOR",
+        employee_status: "ACTIVE",
+        department_name: "Admissions",
+        date: "2026-11-04",
         status: "ABSENT",
         work_mode: "OFFICE",
         check_in_time: null,
@@ -201,11 +217,16 @@ describe("exportHRAttendanceMonthlyExcelService", () => {
 
     expect(result.fileName).toBe("attendance-monthly-2026-11.xlsx");
     expect(result.totalEmployees).toBe(1);
-    expect(result.totalRows).toBe(3);
+    expect(result.totalRows).toBe(4);
 
     const entries = extractZipEntries(result.buffer);
+    expect(entries["xl/worksheets/sheet1.xml"]).toContain(
+      "Total Attended Days (Present + Late + Half Day)"
+    );
     expect(entries["xl/worksheets/sheet1.xml"]).toContain("Priya Sharma");
-    expect(entries["xl/worksheets/sheet1.xml"]).toContain("<v>16.5</v>");
+    // 1 Present + 1 Late + 1 Half Day = 3 attended days; 8.5 + 8 + 4 = 20.5 hours
+    expect(entries["xl/worksheets/sheet1.xml"]).toContain("<v>3</v>");
+    expect(entries["xl/worksheets/sheet1.xml"]).toContain("<v>20.5</v>");
     expect(entries["xl/worksheets/sheet2.xml"]).toContain("2026-11-02");
   });
 });
