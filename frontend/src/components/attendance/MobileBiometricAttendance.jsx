@@ -1553,7 +1553,7 @@ const MobileBiometricAttendance = ({ onCheckInSuccess }) => {
           <p className="biometric-subtitle">
             {statusData?.shift_timing_type === "CUSTOM"
               ? `Your Assigned Shift: ${format12hTime(statusData.shift_start_time || "10:00")} - ${format12hTime(statusData.shift_end_time || "18:00")} (Custom Schedule)`
-              : "Office Timings: Mon-Fri (10:00 AM - 6:00 PM), Sat (9:30 AM - 5:30 PM), Sun (9:30 AM - 2:00 PM)"}
+              : "Office Timings: Mon-Fri (9:30 AM - 6:00 PM), Sat (9:30 AM - 5:30 PM), Sun (9:30 AM - 2:00 PM)"}
           </p>
 
           {!locating && (!locationData || locationData.latitude == null) && (

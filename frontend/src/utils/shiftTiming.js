@@ -2,7 +2,7 @@
  * Shift Timing Utility for Dizital Adda CRM
  * 
  * Rules:
- * - Mon to Fri: 10:00 AM - 6:00 PM (Start: 10:00 AM)
+ * - Mon to Fri:  9:30 AM - 6:00 PM (Start: 9:30 AM)
  * - Saturday:    9:30 AM - 5:30 PM (Start: 9:30 AM)
  * - Sunday:      9:30 AM - 2:00 PM (Start: 9:30 AM)
  */
@@ -42,11 +42,11 @@ export const calculateLateArrival = (checkInDateOrStr, shiftConfig = null) => {
   const minute = parseInt(getPart("minute"), 10);
   const checkInMins = hour * 60 + minute;
 
-  let expectedStartHour = 10;
-  let expectedStartMinute = 0;
+  let expectedStartHour = 9;
+  let expectedStartMinute = 30;
   let expectedEndHour = 18;
   let expectedEndMinute = 0;
-  let shiftLabel = "Mon-Fri (10:00 am - 6:00 pm)";
+  let shiftLabel = "Mon-Fri (9:30 am - 6:00 pm)";
 
   const isCustom = shiftConfig?.shift_timing_type === "CUSTOM";
   const customTimings = typeof shiftConfig?.custom_shift_timings === "string"

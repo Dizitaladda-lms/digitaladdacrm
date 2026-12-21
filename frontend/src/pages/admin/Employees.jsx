@@ -1612,7 +1612,7 @@ const Employees = () => {
                         checked={form.shift_timing_type !== "CUSTOM"}
                         onChange={() => setForm({ ...form, shift_timing_type: "DEFAULT" })}
                       />
-                      Standard Office Timing (Mon-Fri 10:00 AM-6:00 PM, Sat 9:30 AM-5:30 PM, Sun 9:30 AM-2:00 PM)
+                      Standard Office Timing (Mon-Fri 9:30 AM-6:00 PM, Sat 9:30 AM-5:30 PM, Sun 9:30 AM-2:00 PM)
                     </label>
 
                     <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "12.5px", fontWeight: 600, color: "#2563EB" }}>
@@ -2193,7 +2193,7 @@ const Employees = () => {
                         checked={editForm.shift_timing_type !== "CUSTOM"}
                         onChange={() => setEditForm({ ...editForm, shift_timing_type: "DEFAULT" })}
                       />
-                      Standard Office Timing (Mon-Fri 10:00 AM-6:00 PM, Sat 9:30 AM-5:30 PM, Sun 9:30 AM-2:00 PM)
+                      Standard Office Timing (Mon-Fri 9:30 AM-6:00 PM, Sat 9:30 AM-5:30 PM, Sun 9:30 AM-2:00 PM)
                     </label>
 
                     <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "13px", fontWeight: 600, color: "#2563EB" }}>

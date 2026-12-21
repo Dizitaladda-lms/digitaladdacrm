@@ -279,7 +279,7 @@ export const getMyBiometricStatusService = async (currentUser, dateStr = null, r
     rejection_reason: biometric ? biometric.rejection_reason : null,
     registered_at: biometric ? biometric.registered_at : null,
     shift_timing_type: employee.shift_timing_type || "DEFAULT",
-    shift_start_time: employee.shift_start_time || "10:00",
+    shift_start_time: employee.shift_start_time || "09:30",
     shift_end_time: employee.shift_end_time || "18:00",
     custom_shift_timings: employee.custom_shift_timings || null,
     laptop_attendance_enabled: Boolean(employee.laptop_attendance_enabled),
@@ -707,7 +707,7 @@ export const checkInAttendanceService = async (payload = {}, currentUser, req) =
     const minute = parseInt(getPart("minute"), 10);
     const currentMins = hour * 60 + minute;
 
-    let expectedMins = 10 * 60; // Mon-Fri 10:00 AM
+    let expectedMins = 9 * 60 + 30; // Mon-Fri 9:30 AM
     if (weekday === "Sat" || weekday === "Sun") {
       expectedMins = 9 * 60 + 30; // Sat & Sun 9:30 AM
     }
@@ -1007,7 +1007,7 @@ export const syncOfflineAttendanceService = async (payload = {}, currentUser, re
         const minute = parseInt(getPart("minute"), 10);
         const currentMins = hour * 60 + minute;
 
-        let expectedMins = 10 * 60; // Mon-Fri 10:00 AM
+        let expectedMins = 9 * 60 + 30; // Mon-Fri 9:30 AM
         if (weekday === "Sat" || weekday === "Sun") {
           expectedMins = 9 * 60 + 30; // Sat & Sun 9:30 AM
         }
@@ -1508,7 +1508,7 @@ const computeShiftStatusForTimestamp = (checkInIso, employee) => {
     const minute = parseInt(getPart("minute"), 10);
     const checkInMins = hour * 60 + minute;
 
-    let expectedMins = 10 * 60; // Mon-Fri 10:00 AM
+    let expectedMins = 9 * 60 + 30; // Mon-Fri 9:30 AM
     if (weekday === "Sat" || weekday === "Sun") {
       expectedMins = 9 * 60 + 30; // Sat & Sun 9:30 AM
     }
