@@ -225,6 +225,10 @@ export const requiresIOSFaceVerification = (req) =>
 // Service Methods
 // ==========================================
 
+const MON_FRI_930_EFFECTIVE_DATE = "2026-12-22";
+const getDefaultMonFriExpectedMins = (istDateStr) =>
+  istDateStr >= MON_FRI_930_EFFECTIVE_DATE ? 9 * 60 + 30 : 10 * 60;
+
 export const getMyBiometricStatusService = async (currentUser, dateStr = null, req = null) => {
   await ensureAutoCheckoutSettled();
   const employee = await getEmployeeId(currentUser);
@@ -707,7 +711,7 @@ export const checkInAttendanceService = async (payload = {}, currentUser, req) =
     const minute = parseInt(getPart("minute"), 10);
     const currentMins = hour * 60 + minute;
 
-    let expectedMins = 9 * 60 + 30; // Mon-Fri 9:30 AM
+    let expectedMins = getDefaultMonFriExpectedMins(todayStr);
     if (weekday === "Sat" || weekday === "Sun") {
       expectedMins = 9 * 60 + 30; // Sat & Sun 9:30 AM
     }
@@ -1007,7 +1011,7 @@ export const syncOfflineAttendanceService = async (payload = {}, currentUser, re
         const minute = parseInt(getPart("minute"), 10);
         const currentMins = hour * 60 + minute;
 
-        let expectedMins = 9 * 60 + 30; // Mon-Fri 9:30 AM
+        let expectedMins = getDefaultMonFriExpectedMins(dateStr);
         if (weekday === "Sat" || weekday === "Sun") {
           expectedMins = 9 * 60 + 30; // Sat & Sun 9:30 AM
         }
@@ -1508,7 +1512,8 @@ const computeShiftStatusForTimestamp = (checkInIso, employee) => {
     const minute = parseInt(getPart("minute"), 10);
     const checkInMins = hour * 60 + minute;
 
-    let expectedMins = 9 * 60 + 30; // Mon-Fri 9:30 AM
+    const punchIstDate = getIstDateString(dt);
+    let expectedMins = getDefaultMonFriExpectedMins(punchIstDate);
     if (weekday === "Sat" || weekday === "Sun") {
       expectedMins = 9 * 60 + 30; // Sat & Sun 9:30 AM
     }

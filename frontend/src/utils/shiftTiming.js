@@ -20,10 +20,23 @@ export const format12hTime = (timeStr) => {
   return `${h}:${minStr} ${ampm}`;
 };
 
+const MON_FRI_930_EFFECTIVE_DATE = "2026-12-22";
+
+const getIstDateStr = (date) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+
 export const calculateLateArrival = (checkInDateOrStr, shiftConfig = null) => {
   if (!checkInDateOrStr) return null;
   const d = new Date(checkInDateOrStr);
   if (isNaN(d.getTime())) return null;
+
+  const istDateStr = getIstDateStr(d);
+  const useNineThirtyMonFri = istDateStr >= MON_FRI_930_EFFECTIVE_DATE;
 
   const istFormatter = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Kolkata",
@@ -42,11 +55,13 @@ export const calculateLateArrival = (checkInDateOrStr, shiftConfig = null) => {
   const minute = parseInt(getPart("minute"), 10);
   const checkInMins = hour * 60 + minute;
 
-  let expectedStartHour = 9;
-  let expectedStartMinute = 30;
+  let expectedStartHour = useNineThirtyMonFri ? 9 : 10;
+  let expectedStartMinute = useNineThirtyMonFri ? 30 : 0;
   let expectedEndHour = 18;
   let expectedEndMinute = 0;
-  let shiftLabel = "Mon-Fri (9:30 am - 6:00 pm)";
+  let shiftLabel = useNineThirtyMonFri
+    ? "Mon-Fri (9:30 am - 6:00 pm)"
+    : "Mon-Fri (10:00 am - 6:00 pm)";
 
   const isCustom = shiftConfig?.shift_timing_type === "CUSTOM";
   const customTimings = typeof shiftConfig?.custom_shift_timings === "string"
