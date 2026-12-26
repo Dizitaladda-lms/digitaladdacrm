@@ -316,6 +316,23 @@ const Employees = () => {
     [displayedEmployees, currentEmpPage]
   );
 
+  const employeeCodeRange = useMemo(() => {
+    if (!employees.length) return null;
+    const items = employees
+      .map((emp) => {
+        const label = String(emp.employee_code || `#${emp.id}`).trim();
+        const m = label.match(/\d+/);
+        const num = m ? Number(m[0]) : Number(emp.id) || 0;
+        return { label, num };
+      })
+      .sort((a, b) => a.num - b.num);
+    return {
+      first: items[0]?.label || "",
+      last: items[items.length - 1]?.label || "",
+      total: items.length,
+    };
+  }, [employees]);
+
   const cards = [
     {
       id: "ALL",
@@ -908,6 +925,23 @@ const Employees = () => {
             </p>
           </div>
           <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+            {employeeCodeRange && (
+              <span
+                style={{
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  color: "#1e40af",
+                  background: "#eff6ff",
+                  border: "1px solid #bfdbfe",
+                  borderRadius: "8px",
+                  padding: "7px 11px",
+                  whiteSpace: "nowrap",
+                }}
+                title="Currently available employee ID range"
+              >
+                IDs: {employeeCodeRange.first} – {employeeCodeRange.last} ({employeeCodeRange.total})
+              </span>
+            )}
             <div
               style={{
                 display: "flex",
@@ -924,7 +958,7 @@ const Employees = () => {
               </span>
               <input
                 type="text"
-                placeholder="From (e.g. EMP001)"
+                placeholder="From (e.g. DA001)"
                 aria-label="Filter employee ID from"
                 value={idFrom}
                 onChange={(e) => {
@@ -944,7 +978,7 @@ const Employees = () => {
               <span style={{ fontSize: "12px", color: "#64748b" }}>to</span>
               <input
                 type="text"
-                placeholder="To (e.g. EMP050)"
+                placeholder="To (e.g. DA050)"
                 aria-label="Filter employee ID to"
                 value={idTo}
                 onChange={(e) => {
@@ -1447,7 +1481,7 @@ const Employees = () => {
                     <input
                       value={form.employee_code || ""}
                       onChange={(event) => setForm({ ...form, employee_code: event.target.value.toUpperCase() })}
-                      placeholder="e.g. DA-EMP-001 (Leave blank to auto-generate)"
+                      placeholder="e.g. DA001 (Leave blank to auto-generate)"
                     />
                     <small style={{ color: "#64748B", fontSize: "11px", display: "block", marginTop: "2px" }}>
                       Leave blank to auto-assign next sequence code.
@@ -1934,7 +1968,7 @@ const Employees = () => {
                     <input
                       value={editForm.employee_code || ""}
                       onChange={(e) => setEditForm({ ...editForm, employee_code: e.target.value.toUpperCase() })}
-                      placeholder="e.g. DA-EMP-001"
+                      placeholder="e.g. DA001"
                       required
                     />
                     <small style={{ color: "#64748B", fontSize: "11px", display: "block", marginTop: "2px" }}>

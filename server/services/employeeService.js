@@ -47,8 +47,8 @@ import {
 } from "./hierarchyService.js";
 
 const generateEmployeeCode = (sequence) => {
-    const prefix = process.env.EMPLOYEE_CODE_PREFIX || "EMP";
-    return `${prefix}${String(sequence).padStart(6, "0")}`;
+    const prefix = process.env.EMPLOYEE_CODE_PREFIX || "DA";
+    return `${prefix}${String(sequence).padStart(3, "0")}`;
 };
 
 const safeAuditLog = (payload) => {

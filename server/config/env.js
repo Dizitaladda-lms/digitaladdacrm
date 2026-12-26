@@ -20,7 +20,7 @@ const validateEnv = () => {
   process.env.PORT ||= "5000";
   process.env.NODE_ENV ||= "development";
   process.env.LOG_LEVEL ||= "info";
-  process.env.EMPLOYEE_CODE_PREFIX ||= "EMP";
+  process.env.EMPLOYEE_CODE_PREFIX ||= "DA";
   process.env.AUTO_ASSIGN_ENABLED ||= "false";
   process.env.JWT_EXPIRES_IN ||= "15m";
   process.env.JWT_REFRESH_EXPIRES_IN ||= "30d";
