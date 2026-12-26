@@ -747,6 +747,16 @@ export const deleteEmployeeService = async (
 
         }
 
+        if (employee.user_id && Number(employee.user_id) === Number(currentUser.id)) {
+            throw new ApiError(400, "You cannot remove your own account.");
+        }
+
+        const currentRole = String(currentUser?.role || "").toUpperCase();
+        const targetRole = String(employee.role || "").toUpperCase();
+        if (currentRole === "HR" && ["SUPER_ADMIN", "ADMIN"].includes(targetRole)) {
+            throw new ApiError(403, "HR cannot remove Admin or Super Admin accounts.");
+        }
+
         // Reassign direct reports and reroute pending reports before deletion
         await reassignDirectReportsAndReroutePending({
             oldManagerId: Number(id),
@@ -764,6 +774,13 @@ export const deleteEmployeeService = async (
             client,
             employee.user_id
         );
+
+        if (employee.user_id) {
+            await client.query(
+                `UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL;`,
+                [employee.user_id]
+            );
+        }
 
         safeAuditLog({
             action: "EMPLOYEE_DELETED",

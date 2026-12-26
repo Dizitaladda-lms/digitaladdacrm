@@ -146,6 +146,8 @@ const Employees = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [freezingId, setFreezingId] = useState(null);
+  const [idFrom, setIdFrom] = useState("");
+  const [idTo, setIdTo] = useState("");
   const [approvalRequests, setApprovalRequests] = useState([]);
   const [approvalActionId, setApprovalActionId] = useState(null);
 
@@ -261,20 +263,45 @@ const Employees = () => {
   );
 
   const displayedEmployees = useMemo(() => {
+    let baseList = employees;
     if (attendanceFilter === "PRESENT") {
-      return presentEmployees;
+      baseList = presentEmployees;
+    } else if (attendanceFilter === "ABSENT") {
+      baseList = absentEmployees;
+    } else if (attendanceFilter === "COUNSELLORS") {
+      baseList = counsellors.filter((item) => item.status === "ACTIVE");
+    } else if (attendanceFilter === "MANAGERS") {
+      baseList = employees.filter((item) => item.role === "MANAGER");
     }
-    if (attendanceFilter === "ABSENT") {
-      return absentEmployees;
-    }
-    if (attendanceFilter === "COUNSELLORS") {
-      return counsellors.filter((item) => item.status === "ACTIVE");
-    }
-    if (attendanceFilter === "MANAGERS") {
-      return employees.filter((item) => item.role === "MANAGER");
-    }
-    return employees;
-  }, [employees, attendanceFilter, presentEmployees, absentEmployees, counsellors]);
+
+    const fromClean = idFrom.trim().toUpperCase();
+    const toClean = idTo.trim().toUpperCase();
+    if (!fromClean && !toClean) return baseList;
+
+    const extractNum = (val) => {
+      const m = String(val || "").match(/\d+/);
+      return m ? Number(m[0]) : null;
+    };
+    const fromNum = fromClean ? extractNum(fromClean) : null;
+    const toNum = toClean ? extractNum(toClean) : null;
+
+    return baseList.filter((emp) => {
+      const rawCode = String(emp.employee_code || "").trim().toUpperCase();
+      const empNum = extractNum(rawCode) ?? Number(emp.id);
+
+      if ((fromClean && fromNum !== null) || (toClean && toNum !== null)) {
+        if (!Number.isFinite(empNum)) return false;
+        if (fromNum !== null && empNum < fromNum) return false;
+        if (toNum !== null && empNum > toNum) return false;
+        return true;
+      }
+
+      const target = rawCode || String(emp.id || "");
+      if (fromClean && target < fromClean) return false;
+      if (toClean && target > toClean) return false;
+      return true;
+    });
+  }, [employees, attendanceFilter, presentEmployees, absentEmployees, counsellors, idFrom, idTo]);
 
   const [empPage, setEmpPage] = useState(1);
   const empPageSize = 15;
@@ -880,7 +907,82 @@ const Employees = () => {
                 : "View counselling workload, assigned domains, and live conversion statistics."}
             </p>
           </div>
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                background: "#f8fafc",
+                border: "1px solid #cbd5e1",
+                borderRadius: "8px",
+                padding: "4px 10px",
+              }}
+            >
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>
+                ID Range:
+              </span>
+              <input
+                type="text"
+                placeholder="From (e.g. EMP001)"
+                aria-label="Filter employee ID from"
+                value={idFrom}
+                onChange={(e) => {
+                  setIdFrom(e.target.value);
+                  setEmpPage(1);
+                }}
+                style={{
+                  width: "125px",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "6px",
+                  padding: "5px 8px",
+                  fontSize: "12.5px",
+                  background: "#fff",
+                  color: "#0f172a",
+                }}
+              />
+              <span style={{ fontSize: "12px", color: "#64748b" }}>to</span>
+              <input
+                type="text"
+                placeholder="To (e.g. EMP050)"
+                aria-label="Filter employee ID to"
+                value={idTo}
+                onChange={(e) => {
+                  setIdTo(e.target.value);
+                  setEmpPage(1);
+                }}
+                style={{
+                  width: "125px",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "6px",
+                  padding: "5px 8px",
+                  fontSize: "12.5px",
+                  background: "#fff",
+                  color: "#0f172a",
+                }}
+              />
+              {(idFrom || idTo) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdFrom("");
+                    setIdTo("");
+                    setEmpPage(1);
+                  }}
+                  title="Clear ID range filter"
+                  style={{
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    color: "#64748b",
+                    display: "inline-flex",
+                    padding: "2px",
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
             {attendanceFilter !== "ALL" && (
               <button
                 type="button"
@@ -1266,7 +1368,10 @@ const Employees = () => {
                         <span>Performance</span>
                       </button>
 
-                      {isSuperAdmin && (
+                      {(isSuperAdmin ||
+                        (String(user?.role || "").toUpperCase() === "HR" &&
+                          !["SUPER_ADMIN", "ADMIN"].includes(String(employee.role || "").toUpperCase()) &&
+                          Number(employee.user_id) !== Number(user?.id))) && (
                         <button
                           className="view-more-btn"
                           type="button"
