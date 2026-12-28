@@ -15,8 +15,10 @@ import {
   AlertCircle,
   Eye,
   Filter,
+  ExternalLink,
 } from "lucide-react";
 import { getAgencyLeads } from "../../services/leadService";
+import { formatLeadLinkLabel, getSafeLeadHref } from "../../utils/leadUrl";
 
 const AgencyLeads = () => {
   const [leads, setLeads] = useState([]);
@@ -276,6 +278,30 @@ const AgencyLeads = () => {
                     {lead.mobile && (
                       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                         <Phone size={14} style={{ color: "#64748b" }} /> {lead.mobile}
+                      </div>
+                    )}
+                    {lead.landing_page_url && (
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <ExternalLink size={14} style={{ color: "#2563eb", flexShrink: 0 }} />
+                        <a
+                          href={getSafeLeadHref(lead.landing_page_url) || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => {
+                            if (!getSafeLeadHref(lead.landing_page_url)) e.preventDefault();
+                          }}
+                          title={lead.landing_page_url}
+                          style={{
+                            color: "#2563eb",
+                            fontWeight: 600,
+                            textDecoration: "none",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {formatLeadLinkLabel(lead.landing_page_url, 38)}
+                        </a>
                       </div>
                     )}
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>

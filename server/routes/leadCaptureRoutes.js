@@ -140,7 +140,16 @@ const normalizePublicLeadPayload = (req, res, next) => {
 
     if (!req.body.landing_page_url) {
       req.body.landing_page_url =
-        req.body.page_url || req.body.pageUrl || req.body.url || req.headers.referer || null;
+        req.body.page_url ||
+        req.body.pageUrl ||
+        req.body.source_url ||
+        req.body.sourceUrl ||
+        req.body.landingPageUrl ||
+        req.body.url ||
+        req.body.referrer ||
+        req.headers.referer ||
+        req.headers.origin ||
+        null;
     }
 
     // 1. Domain normalization: identify main websites, agency, and registered brands

@@ -6,8 +6,10 @@ import {
   CalendarDays,
   Trash2,
   ArrowUpDown,
+  ExternalLink,
 } from "lucide-react";
 import WhatsAppIcon from "../common/WhatsAppIcon";
+import { formatLeadLinkLabel, getSafeLeadHref } from "../../utils/leadUrl";
 const STATUS_CONFIG = {
   INTERESTED: {
     label: "Interested",
@@ -593,6 +595,23 @@ const LeadTable = ({
               {SOURCE_CONFIG[lead.source]?.label || lead.source}
 
             </span>
+
+            {lead.landing_page_url && (
+              <a
+                href={getSafeLeadHref(lead.landing_page_url) || "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!getSafeLeadHref(lead.landing_page_url)) e.preventDefault();
+                }}
+                title={lead.landing_page_url}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 hover:underline max-w-[200px] truncate"
+              >
+                <ExternalLink size={11} className="shrink-0" />
+                <span className="truncate">{formatLeadLinkLabel(lead.landing_page_url, 28)}</span>
+              </a>
+            )}
 
             {Number(lead.received_count) > 1 && (
               <span

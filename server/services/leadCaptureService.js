@@ -97,6 +97,7 @@ export const capturePublicLeadService = async (
           count: 1,
           source: firstSource,
           domain: existingLead.domain || null,
+          landing_page_url: existingLead.landing_page_url || null,
           course: existingLead.interested_course || null,
           captured_at: existingLead.created_at || existingLead.captured_at || new Date().toISOString(),
         });
@@ -106,6 +107,7 @@ export const capturePublicLeadService = async (
         count: newCount,
         source: newSource,
         domain: leadData.domain || existingLead.domain || null,
+        landing_page_url: leadData.landing_page_url || null,
         course: leadData.interested_course || existingLead.interested_course || null,
         captured_at: new Date().toISOString(),
       });
