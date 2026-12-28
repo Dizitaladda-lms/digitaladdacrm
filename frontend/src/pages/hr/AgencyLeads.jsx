@@ -18,7 +18,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { getAgencyLeads } from "../../services/leadService";
-import { formatLeadLinkLabel, getSafeLeadHref } from "../../utils/leadUrl";
+import { formatLeadLinkLabel, getLeadPageAndOriginInfo, getSafeLeadHref } from "../../utils/leadUrl";
 
 const AgencyLeads = () => {
   const [leads, setLeads] = useState([]);
@@ -280,30 +280,44 @@ const AgencyLeads = () => {
                         <Phone size={14} style={{ color: "#64748b" }} /> {lead.mobile}
                       </div>
                     )}
-                    {lead.landing_page_url && (
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <ExternalLink size={14} style={{ color: "#2563eb", flexShrink: 0 }} />
-                        <a
-                          href={getSafeLeadHref(lead.landing_page_url) || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => {
-                            if (!getSafeLeadHref(lead.landing_page_url)) e.preventDefault();
-                          }}
-                          title={lead.landing_page_url}
-                          style={{
-                            color: "#2563eb",
-                            fontWeight: 600,
-                            textDecoration: "none",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {formatLeadLinkLabel(lead.landing_page_url, 38)}
-                        </a>
-                      </div>
-                    )}
+                    {(lead.landing_page_url || lead.utm_content || lead.utm_medium) && (() => {
+                      const info = getLeadPageAndOriginInfo(lead);
+                      return (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                          {lead.landing_page_url && (
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                              <ExternalLink size={14} style={{ color: "#2563eb", flexShrink: 0 }} />
+                              <a
+                                href={info.href || "#"}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => {
+                                  if (!info.href) e.preventDefault();
+                                }}
+                                title={lead.landing_page_url}
+                                style={{
+                                  color: "#2563eb",
+                                  fontWeight: 600,
+                                  textDecoration: "none",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {info.readablePage
+                                  ? `${info.readablePage} (${formatLeadLinkLabel(lead.landing_page_url, 28)})`
+                                  : formatLeadLinkLabel(lead.landing_page_url, 38)}
+                              </a>
+                            </div>
+                          )}
+                          {info.originTag && (
+                            <div style={{ fontSize: "12px", color: "#475569", paddingLeft: "22px" }}>
+                              <strong>Form / Section:</strong> {info.originTag}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <Calendar size={14} style={{ color: "#64748b" }} />{" "}
                       {new Date(lead.captured_at || lead.created_at).toLocaleDateString("en-IN", {

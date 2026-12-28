@@ -9,7 +9,7 @@
   import LeadDetailsDrawer from "../../../common/LeadDetailsDrawer/LeadDetailsDrawer";
   import BulkWhatsAppModal from "../../../LeadManagement/BulkWhatsAppModal";
   import WhatsAppIcon from "../../../common/WhatsAppIcon";
-  import { formatLeadLinkLabel, getSafeLeadHref } from "../../../../utils/leadUrl";
+  import { formatLeadLinkLabel, getLeadPageAndOriginInfo, getSafeLeadHref } from "../../../../utils/leadUrl";
 
   const STATUS_LABELS = {
     INTERESTED: "Interested",
@@ -220,21 +220,41 @@
                 <td>
                   <div className="flex flex-col gap-0.5 items-start">
                     <span className="font-medium text-slate-700">{lead.source === "MAIN_WEBSITE" ? "Main Website" : (lead.source || "-")}</span>
-                    {lead.landing_page_url && (
-                      <a
-                        href={getSafeLeadHref(lead.landing_page_url) || "#"}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => {
-                          if (!getSafeLeadHref(lead.landing_page_url)) e.preventDefault();
-                        }}
-                        title={lead.landing_page_url}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 hover:underline max-w-[190px] truncate"
-                      >
-                        <ExternalLink size={11} className="shrink-0" />
-                        <span className="truncate">{formatLeadLinkLabel(lead.landing_page_url, 26)}</span>
-                      </a>
-                    )}
+                    {(() => {
+                      const info = getLeadPageAndOriginInfo(lead);
+                      if (!lead.landing_page_url && !info.originTag) return null;
+                      return (
+                        <div className="flex flex-col gap-0.5 max-w-[200px]">
+                          {lead.landing_page_url && (
+                            <a
+                              href={info.href || "#"}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => {
+                                if (!info.href) e.preventDefault();
+                              }}
+                              title={`${lead.landing_page_url}${info.readablePage ? ` (${info.readablePage})` : ""}`}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 hover:underline truncate"
+                            >
+                              <ExternalLink size={11} className="shrink-0" />
+                              <span className="truncate">
+                                {info.readablePage
+                                  ? `${info.readablePage}${info.hostLabel ? ` • ${info.hostLabel}` : ""}`
+                                  : formatLeadLinkLabel(lead.landing_page_url, 26)}
+                              </span>
+                            </a>
+                          )}
+                          {info.originTag && (
+                            <span
+                              className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 border border-slate-200 truncate"
+                              title={`Form / CTA / Source: ${info.originTag}`}
+                            >
+                              Via: {info.originTag}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {Number(lead.received_count) > 1 && (
                       <span
                         className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200"

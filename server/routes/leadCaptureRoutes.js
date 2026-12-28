@@ -152,6 +152,64 @@ const normalizePublicLeadPayload = (req, res, next) => {
         null;
     }
 
+    // Extract UTM & form/CTA/page details from URL query or body fields
+    if (req.body.landing_page_url) {
+      try {
+        const parsedUrl = new URL(
+          String(req.body.landing_page_url).startsWith("http")
+            ? req.body.landing_page_url
+            : `https://${req.body.landing_page_url}`
+        );
+        if (!req.body.utm_source && parsedUrl.searchParams.get("utm_source")) {
+          req.body.utm_source = parsedUrl.searchParams.get("utm_source");
+        }
+        if (!req.body.utm_medium && parsedUrl.searchParams.get("utm_medium")) {
+          req.body.utm_medium = parsedUrl.searchParams.get("utm_medium");
+        }
+        if (!req.body.utm_campaign && parsedUrl.searchParams.get("utm_campaign")) {
+          req.body.utm_campaign = parsedUrl.searchParams.get("utm_campaign");
+        }
+        if (!req.body.utm_content && parsedUrl.searchParams.get("utm_content")) {
+          req.body.utm_content = parsedUrl.searchParams.get("utm_content");
+        }
+        if (!req.body.utm_term && parsedUrl.searchParams.get("utm_term")) {
+          req.body.utm_term = parsedUrl.searchParams.get("utm_term");
+        }
+      } catch {
+        // Ignore malformed URLs during UTM extraction
+      }
+    }
+
+    // Capture which form / button / section / widget on the page submitted the lead
+    const formOrCta =
+      req.body.utm_content ||
+      req.body.form_name ||
+      req.body.formName ||
+      req.body.form_id ||
+      req.body.formId ||
+      req.body.cta ||
+      req.body.button_text ||
+      req.body.buttonText ||
+      req.body.section ||
+      req.body.widget ||
+      req.body.source_detail ||
+      req.body.lead_type ||
+      "";
+    if (formOrCta && !req.body.utm_content) {
+      req.body.utm_content = String(formOrCta).trim().slice(0, 150);
+    }
+
+    const pageLabel =
+      req.body.utm_term ||
+      req.body.page_name ||
+      req.body.pageName ||
+      req.body.page_title ||
+      req.body.pageTitle ||
+      "";
+    if (pageLabel && !req.body.utm_term) {
+      req.body.utm_term = String(pageLabel).trim().slice(0, 150);
+    }
+
     // 1. Domain normalization: identify main websites, agency, and registered brands
     let rawDomain =
       req.body.domain ||
