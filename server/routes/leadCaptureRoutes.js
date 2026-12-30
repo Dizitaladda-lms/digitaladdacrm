@@ -180,23 +180,68 @@ const normalizePublicLeadPayload = (req, res, next) => {
       }
     }
 
-    // Capture which form / button / section / widget on the page submitted the lead
-    const formOrCta =
+    // Capture which form / chatbot / popup / button / widget on the page submitted the lead
+    const rawOriginWidget =
       req.body.utm_content ||
       req.body.form_name ||
       req.body.formName ||
+      req.body.form_type ||
+      req.body.formType ||
       req.body.form_id ||
       req.body.formId ||
+      req.body.source_form ||
+      req.body.sourceForm ||
+      req.body.widget ||
+      req.body.widget_name ||
+      req.body.widgetName ||
+      req.body.bot_name ||
+      req.body.botName ||
+      req.body.chat_source ||
+      req.body.chatSource ||
+      req.body.popup_name ||
+      req.body.popupName ||
+      req.body.component ||
       req.body.cta ||
       req.body.button_text ||
       req.body.buttonText ||
       req.body.section ||
-      req.body.widget ||
+      req.body.channel ||
+      req.body.lead_channel ||
+      req.body.leadChannel ||
       req.body.source_detail ||
+      req.body.sourceDetail ||
       req.body.lead_type ||
+      req.body.leadType ||
+      req.body.trigger ||
       "";
-    if (formOrCta && !req.body.utm_content) {
-      req.body.utm_content = String(formOrCta).trim().slice(0, 150);
+
+    const rawSourceHint = String(req.body.source || req.body.leadSource || "").trim();
+    const rawMsgHint = String(req.body.message || req.body.remarks || req.body.notes || "").trim();
+
+    let resolvedOriginWidget = String(rawOriginWidget || "").trim();
+    if (!resolvedOriginWidget && rawSourceHint) {
+      const hintUpper = rawSourceHint.toUpperCase().replace(/\s+/g, "_");
+      if (!KNOWN_SOURCES.includes(hintUpper) && !["NIDADS.COM", "NIGAPE.COM"].includes(hintUpper)) {
+        resolvedOriginWidget = rawSourceHint;
+      } else if (hintUpper === "WHATSAPP" && req.body.landing_page_url) {
+        resolvedOriginWidget = "WhatsApp Widget";
+      }
+    }
+    if (!resolvedOriginWidget && rawMsgHint) {
+      const lowerMsg = rawMsgHint.toLowerCase();
+      if (lowerMsg.includes("chatbot") || lowerMsg.includes("ai bot") || lowerMsg.includes("live chat")) {
+        resolvedOriginWidget = "Chatbot";
+      } else if (lowerMsg.includes("brochure")) {
+        resolvedOriginWidget = "Brochure Download";
+      } else if (lowerMsg.includes("popup")) {
+        resolvedOriginWidget = "Popup Form";
+      } else if (lowerMsg.includes("callback") || lowerMsg.includes("call back")) {
+        resolvedOriginWidget = "Callback Form";
+      }
+    }
+
+    if (resolvedOriginWidget && !req.body.utm_content) {
+      req.body.utm_content = resolvedOriginWidget.slice(0, 150);
     }
 
     const pageLabel =

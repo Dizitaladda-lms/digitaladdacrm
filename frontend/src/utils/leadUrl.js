@@ -52,7 +52,12 @@ export const getLeadPageAndOriginInfo = (lead = {}) => {
     }
   }
 
-  const formOrThing = String(lead.utm_content || "").trim();
+  const rawFormOrThing = String(lead.utm_content || "").trim();
+  const formOrThing = rawFormOrThing
+    ? /^[a-z0-9_-]+$/i.test(rawFormOrThing) && /[_-]/.test(rawFormOrThing)
+      ? toTitleCase(rawFormOrThing)
+      : rawFormOrThing
+    : "";
   const medium = String(lead.utm_medium || "").trim();
   const campaign = String(lead.campaign_name || lead.utm_campaign || "").trim();
 
